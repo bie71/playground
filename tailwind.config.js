@@ -7,7 +7,11 @@ export default {
       center: true,
       padding: '12px',
     },
-    extend: {},
+    extend: {
+      screens: {
+        '2xl': '1320px',
+      },
+    },
   },
   plugins: [],
 };

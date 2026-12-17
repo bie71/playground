@@ -1,418 +1,526 @@
 <template>
-  <main class="relative z-10 mx-auto max-w-3xl px-4 pb-16 pt-28">
-    <!-- Hero / Page Header -->
-    <section class="mb-6 flex flex-col gap-3 sm:flex-row sm:items-end sm:justify-between">
-      <div>
-        <span class="section-tag">Social Space • Public Read-Only</span>
-        <h1 class="mt-2 text-3xl font-extrabold tracking-tight sm:text-4xl">
-          Idebox <span class="gradient-text">Playground</span>
-        </h1>
-        <p class="mt-1 text-sm" style="color: var(--text-muted)">
-          Berbagi status bergaya sosial media, foto tersimpan di Google Drive, reaction &amp; komentar.
-        </p>
-      </div>
-      <button
-        type="button"
-        class="btn btn-outline btn-sm self-start"
-        :disabled="loadingFeed"
-        @click="loadPosts(true)"
-      >
-        {{ loadingFeed ? 'Memuat...' : '↻ Segarkan Feed' }}
-      </button>
-    </section>
-
-    <!-- Auth Gate / Profile Strip -->
-    <section id="playground-auth" class="pg-card mb-6 p-5">
-      <div v-if="auth.checking" class="text-sm" style="color: var(--text-muted)">
-        Memeriksa sesi Google Anda...
-      </div>
-
-      <div v-else-if="auth.user" class="flex flex-wrap items-center justify-between gap-4">
-        <div class="flex items-center gap-3">
-          <img
-            v-if="auth.user.avatar_url"
-            :src="auth.user.avatar_url"
-            :alt="auth.user.name"
-            class="h-11 w-11 rounded-full object-cover"
-            style="border: 1px solid var(--border-subtle)"
-            referrerpolicy="no-referrer"
-          />
-          <div
-            v-else
-            class="flex h-11 w-11 items-center justify-center rounded-full font-bold"
-            style="background: rgba(56, 189, 248, 0.16); color: var(--accent-cyan)"
-          >
-            {{ (auth.user.name || 'U').charAt(0).toUpperCase() }}
+  <main class="container relative z-10 pb-16 pt-28">
+    <div class="grid grid-cols-1 items-start gap-6 lg:grid-cols-[310px_minmax(0,1fr)]">
+      <!-- Left Sidebar: User Profile & Info -->
+      <aside id="playground-auth" class="space-y-4 lg:sticky lg:top-24">
+        <section class="pg-card p-5">
+          <div v-if="auth.checking" class="text-sm" style="color: var(--text-muted)">
+            Memeriksa sesi Google Anda...
           </div>
-          <div>
-            <p class="font-bold leading-tight">{{ auth.user.name }}</p>
-            <p class="text-xs" style="color: var(--text-muted)">{{ auth.user.email }}</p>
-          </div>
-        </div>
 
-        <button type="button" class="btn btn-outline btn-sm" @click="handleLogout">
-          Keluar
-        </button>
-      </div>
+          <!-- Logged-in User Profile Card -->
+          <div v-else-if="auth.user" class="space-y-4">
+            <div class="flex items-center gap-3.5">
+              <img
+                v-if="auth.user.avatar_url"
+                :src="auth.user.avatar_url"
+                :alt="auth.user.name"
+                class="h-14 w-14 shrink-0 rounded-full object-cover"
+                style="border: 2px solid var(--border-hover)"
+                referrerpolicy="no-referrer"
+              />
+              <div
+                v-else
+                class="flex h-14 w-14 shrink-0 items-center justify-center rounded-full text-lg font-bold"
+                style="background: rgba(56, 189, 248, 0.16); color: var(--accent-cyan); border: 2px solid var(--border-hover)"
+              >
+                {{ (auth.user.name || 'U').charAt(0).toUpperCase() }}
+              </div>
+              <div class="min-w-0 flex-1">
+                <span
+                  class="inline-flex items-center gap-1.5 rounded-full px-2 py-0.5 text-[11px] font-semibold"
+                  style="background: rgba(16, 185, 129, 0.12); color: #6ee7b7; border: 1px solid rgba(16, 185, 129, 0.25)"
+                >
+                  <span class="h-1.5 w-1.5 rounded-full bg-emerald-400"></span>
+                  Terhubung Google
+                </span>
+                <p class="mt-1 truncate text-base font-bold leading-tight" :title="auth.user.name">
+                  {{ auth.user.name }}
+                </p>
+                <p class="truncate text-xs" style="color: var(--text-muted)" :title="auth.user.email">
+                  {{ auth.user.email }}
+                </p>
+              </div>
+            </div>
 
-      <div v-else class="flex flex-col gap-4 sm:flex-row sm:items-center sm:justify-between">
-        <div class="flex items-start gap-3">
-          <!-- Gmail / Google badge icon -->
-          <div
-            class="flex h-11 w-11 shrink-0 items-center justify-center rounded-xl"
-            style="background: rgba(239, 68, 68, 0.12); border: 1px solid rgba(239, 68, 68, 0.25)"
-            aria-hidden="true"
-          >
-            <svg width="22" height="22" viewBox="0 0 24 24">
-              <path fill="#EA4335" d="M24 5.457v13.909c0 .904-.732 1.636-1.636 1.636h-3.819V11.73L12 16.64l-6.545-4.91v9.273H1.636A1.636 1.636 0 0 1 0 19.366V5.457c0-2.023 2.309-3.178 3.927-1.964L5.455 4.64 12 9.548l6.545-4.91 1.528-1.145C21.69 2.28 24 3.434 24 5.457z" />
-            </svg>
+            <div class="space-y-2 pt-2" style="border-top: 1px solid var(--border-subtle)">
+              <div class="flex gap-2">
+                <button
+                  type="button"
+                  class="btn btn-sm flex-1 justify-center"
+                  :class="feedFilter === 'all' ? 'btn-primary' : 'btn-outline'"
+                  @click="setFeedFilter('all')"
+                >
+                  Semua Post
+                </button>
+                <button
+                  type="button"
+                  class="btn btn-sm flex-1 justify-center"
+                  :class="feedFilter === 'mine' ? 'btn-primary' : 'btn-outline'"
+                  @click="setFeedFilter('mine')"
+                >
+                  Post Saya
+                </button>
+              </div>
+              <button
+                type="button"
+                class="btn btn-outline btn-sm w-full justify-center text-rose-400"
+                @click="handleLogout"
+              >
+                Keluar Akun
+              </button>
+            </div>
           </div>
-          <div>
-            <p class="font-bold">Masuk dengan Akun Google</p>
-            <p class="text-xs" style="color: var(--text-muted)">
-              Pengunjung publik hanya dapat melihat feed (read-only). Login akun Google untuk posting, like, dan komentar.
-            </p>
-            <p v-if="auth.authError" class="mt-1 text-xs text-rose-400">
+
+          <!-- Guest / Google Sign-In Card -->
+          <div v-else class="space-y-4">
+            <div class="flex items-start gap-3">
+              <div
+                class="flex h-11 w-11 shrink-0 items-center justify-center rounded-xl"
+                style="background: rgba(239, 68, 68, 0.12); border: 1px solid rgba(239, 68, 68, 0.25)"
+                aria-hidden="true"
+              >
+                <svg width="22" height="22" viewBox="0 0 24 24">
+                  <path fill="#EA4335" d="M24 5.457v13.909c0 .904-.732 1.636-1.636 1.636h-3.819V11.73L12 16.64l-6.545-4.91v9.273H1.636A1.636 1.636 0 0 1 0 19.366V5.457c0-2.023 2.309-3.178 3.927-1.964L5.455 4.64 12 9.548l6.545-4.91 1.528-1.145C21.69 2.28 24 3.434 24 5.457z" />
+                </svg>
+              </div>
+              <div>
+                <p class="font-bold leading-snug">Masuk dengan Akun Google</p>
+                <p class="mt-1 text-xs leading-relaxed" style="color: var(--text-muted)">
+                  Pengunjung publik dapat melihat feed (read-only). Masuk dengan Google untuk posting, reaction, dan komentar.
+                </p>
+              </div>
+            </div>
+
+            <p v-if="auth.authError" class="text-xs text-rose-400">
               {{ auth.authError }}
             </p>
-            <p v-if="!auth.googleClientId && !auth.checking" class="mt-1 text-xs text-amber-400">
+            <p v-if="!auth.googleClientId && !auth.checking" class="text-xs text-amber-400">
               GOOGLE_OAUTH_CLIENT_ID belum dikonfigurasi di server API.
             </p>
-          </div>
-        </div>
 
-        <div class="flex flex-col items-start gap-2 sm:items-end">
-          <div ref="googleBtnRef" class="min-h-[40px]"></div>
-          <span v-if="auth.signingIn" class="text-xs" style="color: var(--accent-cyan)">
-            Memverifikasi akun Google...
-          </span>
-        </div>
-      </div>
-    </section>
-
-    <!-- Composer (Only for Authenticated Google Users) -->
-    <section v-if="auth.user" class="pg-card mb-6 p-5">
-      <div class="mb-4 flex flex-wrap items-center gap-2">
-        <button
-          v-for="mode in COMPOSER_MODES"
-          :key="mode.id"
-          type="button"
-          class="btn btn-sm"
-          :class="composer.postType === mode.id ? 'btn-primary' : 'btn-outline'"
-          @click="switchMode(mode.id)"
-        >
-          <span>{{ mode.icon }}</span>
-          <span>{{ mode.label }}</span>
-        </button>
-      </div>
-
-      <!-- Mode 1: Plain Text -->
-      <div v-if="composer.postType === 'text'">
-        <textarea
-          v-model="composer.text"
-          rows="3"
-          maxlength="2000"
-          class="pg-input resize-y"
-          placeholder="Apa yang sedang Anda pikirkan hari ini?"
-        ></textarea>
-        <div class="mt-1 flex justify-end text-xs" style="color: var(--text-dim)">
-          {{ composer.text.length }} / 2000
-        </div>
-      </div>
-
-      <!-- Mode 2: Facebook-style Styled Text -->
-      <div v-else-if="composer.postType === 'styled_text'">
-        <div class="pg-styled-box mb-3" :class="`pg-style-${composer.stylePreset}`">
-          <textarea
-            v-model="composer.text"
-            rows="3"
-            maxlength="220"
-            class="w-full resize-none bg-transparent text-center font-bold text-white placeholder-white/70 outline-none"
-            placeholder="Tulis status singkat dengan latar berwarna..."
-          ></textarea>
-        </div>
-
-        <div class="flex flex-wrap items-center justify-between gap-3">
-          <div class="flex flex-wrap items-center gap-2">
-            <span class="text-xs font-semibold" style="color: var(--text-muted)">Tema Kartu:</span>
-            <button
-              v-for="preset in STYLE_PRESETS"
-              :key="preset.id"
-              type="button"
-              :title="preset.label"
-              class="h-7 w-7 rounded-full transition-transform"
-              :class="[
-                `pg-style-${preset.id}`,
-                composer.stylePreset === preset.id ? 'scale-110 ring-2 ring-white' : 'opacity-75 hover:opacity-100',
-              ]"
-              @click="composer.stylePreset = preset.id"
-            ></button>
-          </div>
-          <span class="text-xs" style="color: var(--text-dim)">
-            {{ composer.text.length }} / 220
-          </span>
-        </div>
-      </div>
-
-      <!-- Mode 3: Image Upload (Google Drive) -->
-      <div v-else-if="composer.postType === 'image'" class="space-y-3">
-        <div
-          class="flex flex-col items-center justify-center rounded-xl border border-dashed p-5 text-center"
-          style="border-color: var(--border-hover); background: var(--bg-input)"
-        >
-          <input
-            ref="imageInputRef"
-            type="file"
-            accept="image/jpeg,image/png,image/webp,image/gif"
-            class="hidden"
-            @change="handleImageSelected"
-          />
-          <template v-if="composer.imagePreviewUrl">
-            <img
-              :src="composer.imagePreviewUrl"
-              alt="Preview gambar"
-              class="mb-3 max-h-72 rounded-xl object-contain"
-            />
-            <div class="flex gap-2">
-              <button type="button" class="btn btn-outline btn-sm" @click="triggerImagePicker">
-                Ganti Gambar
-              </button>
-              <button type="button" class="btn btn-outline btn-sm text-rose-400" @click="clearSelectedImage">
-                Hapus
-              </button>
-            </div>
-          </template>
-          <template v-else>
-            <p class="text-sm font-semibold">Pilih Foto / Gambar (JPG, PNG, WebP, GIF • Maks 5 MB)</p>
-            <p class="mt-1 text-xs" style="color: var(--text-muted)">
-              File akan otomatis disimpan ke Google Drive Idebox.
-            </p>
-            <button type="button" class="btn btn-outline btn-sm mt-3" @click="triggerImagePicker">
-              Pilih Gambar
-            </button>
-          </template>
-        </div>
-
-        <textarea
-          v-model="composer.text"
-          rows="2"
-          maxlength="2000"
-          class="pg-input resize-y"
-          placeholder="Tulis caption foto (opsional)..."
-        ></textarea>
-      </div>
-
-      <p v-if="composerError" class="mt-3 text-xs text-rose-400">{{ composerError }}</p>
-
-      <div class="mt-4 flex items-center justify-end">
-        <button
-          type="button"
-          class="btn btn-primary"
-          :disabled="posting || !canSubmitPost"
-          @click="submitPost"
-        >
-          {{ posting ? 'Mengirim...' : 'Posting Sekarang' }}
-        </button>
-      </div>
-    </section>
-
-    <!-- Social Feed -->
-    <section class="space-y-5">
-      <div v-if="loadingFeed && posts.length === 0" class="pg-card p-8 text-center text-sm" style="color: var(--text-muted)">
-        Memuat postingan Playground...
-      </div>
-
-      <div v-else-if="posts.length === 0" class="pg-card p-8 text-center text-sm" style="color: var(--text-muted)">
-        Belum ada postingan. Jadilah yang pertama berbagi di Playground!
-      </div>
-
-      <article v-for="post in posts" :key="post.id" class="pg-card overflow-hidden p-5">
-        <!-- Author Row -->
-        <div class="mb-3 flex items-start justify-between gap-3">
-          <div class="flex items-center gap-3">
-            <img
-              v-if="post.author?.avatar_url"
-              :src="post.author.avatar_url"
-              :alt="post.author.name"
-              class="h-10 w-10 rounded-full object-cover"
-              style="border: 1px solid var(--border-subtle)"
-              referrerpolicy="no-referrer"
-            />
-            <div
-              v-else
-              class="flex h-10 w-10 items-center justify-center rounded-full font-bold"
-              style="background: rgba(56, 189, 248, 0.16); color: var(--accent-cyan)"
-            >
-              {{ (post.author?.name || '?').charAt(0).toUpperCase() }}
-            </div>
-            <div>
-              <p class="font-bold leading-tight">{{ post.author?.name }}</p>
-              <p class="text-xs" style="color: var(--text-dim)">{{ formatRelativeTime(post.created_at) }}</p>
-            </div>
-          </div>
-
-          <button
-            v-if="post.can_delete"
-            type="button"
-            class="btn btn-outline btn-sm text-xs text-rose-400"
-            @click="deletePost(post)"
-          >
-            Hapus
-          </button>
-        </div>
-
-        <!-- Post Body (Plain-text escaped by Vue, never v-html) -->
-        <div v-if="post.post_type === 'styled_text'" class="pg-styled-box my-3" :class="resolveStyleClass(post.style_preset)">
-          {{ post.content_text }}
-        </div>
-
-        <template v-else>
-          <p v-if="post.content_text" class="my-2 whitespace-pre-wrap break-words text-[0.96rem] leading-relaxed">
-            {{ post.content_text }}
-          </p>
-          <div v-if="post.media_url" class="mt-3 overflow-hidden rounded-xl" style="border: 1px solid var(--border-subtle)">
-            <img
-              :src="post.media_url"
-              alt="Foto Playground"
-              class="max-h-[480px] w-full cursor-zoom-in object-cover"
-              loading="lazy"
-              @click="lightboxUrl = post.media_url"
-            />
-          </div>
-        </template>
-
-        <!-- Counts Summary -->
-        <div
-          class="mt-4 flex flex-wrap items-center justify-between gap-2 pb-3 text-xs"
-          style="border-bottom: 1px solid var(--border-subtle); color: var(--text-muted)"
-        >
-          <div class="flex flex-wrap items-center gap-2">
-            <span v-if="post.reactions_count > 0">
-              {{ summarizeBreakdown(post.reactions_breakdown) }} · {{ post.reactions_count }} reaction
-            </span>
-            <span v-else>Belum ada reaction</span>
-          </div>
-          <button type="button" class="hover:underline" @click="toggleComments(post)">
-            {{ post.comments_count }} Komentar
-          </button>
-        </div>
-
-        <!-- Action Bar -->
-        <div class="mt-3 flex flex-wrap items-center justify-between gap-2">
-          <div class="flex flex-wrap items-center gap-1.5">
-            <button
-              v-for="r in REACTIONS"
-              :key="r.id"
-              type="button"
-              :title="r.label"
-              class="rounded-full px-2.5 py-1 text-xs font-semibold transition"
-              :style="
-                post.viewer_reaction === r.id
-                  ? 'background: rgba(56, 189, 248, 0.2); border: 1px solid rgba(56, 189, 248, 0.55); color: var(--accent-cyan);'
-                  : 'background: var(--bg-input); border: 1px solid var(--border-subtle); color: var(--text-muted);'
-              "
-              @click="reactToPost(post, r.id)"
-            >
-              {{ r.emoji }}
-              <span v-if="(post.reactions_breakdown?.[r.id] || 0) > 0" class="ml-0.5">
-                {{ post.reactions_breakdown[r.id] }}
+            <div class="pt-1">
+              <div ref="googleBtnRef" class="min-h-[40px]"></div>
+              <span v-if="auth.signingIn" class="mt-1 block text-xs" style="color: var(--accent-cyan)">
+                Memverifikasi akun Google...
               </span>
+            </div>
+          </div>
+        </section>
+
+        <!-- Compact Info Card -->
+        <section class="pg-card hidden p-5 lg:block">
+          <p class="text-xs font-semibold uppercase tracking-wider" style="color: var(--accent-cyan)">
+            Tentang Playground
+          </p>
+          <ul class="mt-3 space-y-2 text-xs leading-relaxed" style="color: var(--text-muted)">
+            <li>📝 Status teks &amp; kartu berwarna gaya sosial media</li>
+            <li>🖼️ Upload gambar tersimpan otomatis di Google Drive</li>
+            <li>💬 Reaction &amp; komentar interaktif (bisa edit &amp; hapus)</li>
+          </ul>
+        </section>
+      </aside>
+
+      <!-- Right Main Column: Header, Composer & Feed -->
+      <div class="min-w-0 space-y-6">
+        <section class="flex flex-col gap-3 sm:flex-row sm:items-end sm:justify-between">
+          <div>
+            <span class="section-tag">Social Space • Public Read-Only</span>
+            <h1 class="mt-2 text-3xl font-extrabold tracking-tight sm:text-4xl">
+              Idebox <span class="gradient-text">Playground</span>
+            </h1>
+            <p class="mt-1 text-sm" style="color: var(--text-muted)">
+              Berbagi status bergaya sosial media, foto tersimpan di Google Drive, reaction &amp; komentar.
+            </p>
+          </div>
+          <button
+            type="button"
+            class="btn btn-outline btn-sm self-start"
+            :disabled="loadingFeed"
+            @click="loadPosts(true)"
+          >
+            {{ loadingFeed ? 'Memuat...' : '↻ Segarkan Feed' }}
+          </button>
+        </section>
+
+        <!-- Composer (Only for Authenticated Google Users) -->
+        <section v-if="auth.user" class="pg-card p-5">
+          <div class="mb-4 flex flex-wrap items-center gap-2">
+            <button
+              v-for="mode in COMPOSER_MODES"
+              :key="mode.id"
+              type="button"
+              class="btn btn-sm"
+              :class="composer.postType === mode.id ? 'btn-primary' : 'btn-outline'"
+              @click="switchMode(mode.id)"
+            >
+              <span>{{ mode.icon }}</span>
+              <span>{{ mode.label }}</span>
             </button>
           </div>
 
-          <button type="button" class="btn btn-outline btn-sm" @click="toggleComments(post)">
-            💬 Komentar
-          </button>
-        </div>
-
-        <!-- Comments Section -->
-        <div
-          v-if="openComments[post.id]"
-          class="mt-4 space-y-3 pt-4"
-          style="border-top: 1px solid var(--border-subtle)"
-        >
-          <div v-if="commentsLoading[post.id]" class="text-xs" style="color: var(--text-muted)">
-            Memuat komentar...
+          <!-- Mode 1: Plain Text -->
+          <div v-if="composer.postType === 'text'">
+            <textarea
+              v-model="composer.text"
+              rows="3"
+              maxlength="2000"
+              class="pg-input resize-y"
+              placeholder="Apa yang sedang Anda pikirkan hari ini?"
+            ></textarea>
+            <div class="mt-1 flex justify-end text-xs" style="color: var(--text-dim)">
+              {{ composer.text.length }} / 2000
+            </div>
           </div>
 
-          <div v-else-if="(commentsMap[post.id] || []).length === 0" class="text-xs" style="color: var(--text-muted)">
-            Belum ada komentar.
+          <!-- Mode 2: Facebook-style Styled Text -->
+          <div v-else-if="composer.postType === 'styled_text'">
+            <div class="pg-styled-box mb-3" :class="`pg-style-${composer.stylePreset}`">
+              <textarea
+                v-model="composer.text"
+                rows="3"
+                maxlength="220"
+                class="w-full resize-none bg-transparent text-center font-bold text-white placeholder-white/70 outline-none"
+                placeholder="Tulis status singkat dengan latar berwarna..."
+              ></textarea>
+            </div>
+
+            <div class="flex flex-wrap items-center justify-between gap-3">
+              <div class="flex flex-wrap items-center gap-2">
+                <span class="text-xs font-semibold" style="color: var(--text-muted)">Tema Kartu:</span>
+                <button
+                  v-for="preset in STYLE_PRESETS"
+                  :key="preset.id"
+                  type="button"
+                  :title="preset.label"
+                  class="h-7 w-7 rounded-full transition-transform"
+                  :class="[
+                    `pg-style-${preset.id}`,
+                    composer.stylePreset === preset.id ? 'scale-110 ring-2 ring-white' : 'opacity-75 hover:opacity-100',
+                  ]"
+                  @click="composer.stylePreset = preset.id"
+                ></button>
+              </div>
+              <span class="text-xs" style="color: var(--text-dim)">
+                {{ composer.text.length }} / 220
+              </span>
+            </div>
           </div>
 
-          <div v-else class="space-y-2.5">
+          <!-- Mode 3: Image Upload (Google Drive) -->
+          <div v-else-if="composer.postType === 'image'" class="space-y-3">
             <div
-              v-for="cm in commentsMap[post.id]"
-              :key="cm.id"
-              class="flex items-start justify-between gap-3 rounded-xl p-3"
-              style="background: var(--bg-input); border: 1px solid var(--border-subtle)"
+              class="flex flex-col items-center justify-center rounded-xl border border-dashed p-5 text-center"
+              style="border-color: var(--border-hover); background: var(--bg-input)"
             >
-              <div class="flex items-start gap-2.5">
+              <input
+                ref="imageInputRef"
+                type="file"
+                accept="image/jpeg,image/png,image/webp,image/gif"
+                class="hidden"
+                @change="handleImageSelected"
+              />
+              <template v-if="composer.imagePreviewUrl">
                 <img
-                  v-if="cm.author?.avatar_url"
-                  :src="cm.author.avatar_url"
-                  :alt="cm.author.name"
-                  class="mt-0.5 h-7 w-7 rounded-full object-cover"
+                  :src="composer.imagePreviewUrl"
+                  alt="Preview gambar"
+                  class="mb-3 max-h-72 rounded-xl object-contain"
+                />
+                <div class="flex gap-2">
+                  <button type="button" class="btn btn-outline btn-sm" @click="triggerImagePicker">
+                    Ganti Gambar
+                  </button>
+                  <button type="button" class="btn btn-outline btn-sm text-rose-400" @click="clearSelectedImage">
+                    Hapus
+                  </button>
+                </div>
+              </template>
+              <template v-else>
+                <p class="text-sm font-semibold">Pilih Foto / Gambar (JPG, PNG, WebP, GIF • Maks 5 MB)</p>
+                <p class="mt-1 text-xs" style="color: var(--text-muted)">
+                  File akan otomatis disimpan ke Google Drive Idebox.
+                </p>
+                <button type="button" class="btn btn-outline btn-sm mt-3" @click="triggerImagePicker">
+                  Pilih Gambar
+                </button>
+              </template>
+            </div>
+
+            <textarea
+              v-model="composer.text"
+              rows="2"
+              maxlength="2000"
+              class="pg-input resize-y"
+              placeholder="Tulis caption foto (opsional)..."
+            ></textarea>
+          </div>
+
+          <p v-if="composerError" class="mt-3 text-xs text-rose-400">{{ composerError }}</p>
+
+          <div class="mt-4 flex items-center justify-end">
+            <button
+              type="button"
+              class="btn btn-primary"
+              :disabled="posting || !canSubmitPost"
+              @click="submitPost"
+            >
+              {{ posting ? 'Mengirim...' : 'Posting Sekarang' }}
+            </button>
+          </div>
+        </section>
+
+        <!-- Social Feed -->
+        <section class="space-y-5">
+          <div v-if="loadingFeed && posts.length === 0" class="pg-card p-8 text-center text-sm" style="color: var(--text-muted)">
+            Memuat postingan Playground...
+          </div>
+
+          <div v-else-if="posts.length === 0" class="pg-card p-8 text-center text-sm" style="color: var(--text-muted)">
+            {{
+              feedFilter === 'mine'
+                ? 'Anda belum memiliki postingan di Playground.'
+                : 'Belum ada postingan. Jadilah yang pertama berbagi di Playground!'
+            }}
+          </div>
+
+          <article v-for="post in posts" :key="post.id" class="pg-card overflow-hidden p-5">
+            <!-- Author Row -->
+            <div class="mb-3 flex items-start justify-between gap-3">
+              <div class="flex items-center gap-3">
+                <img
+                  v-if="post.author?.avatar_url"
+                  :src="post.author.avatar_url"
+                  :alt="post.author.name"
+                  class="h-10 w-10 rounded-full object-cover"
+                  style="border: 1px solid var(--border-subtle)"
                   referrerpolicy="no-referrer"
                 />
                 <div
                   v-else
-                  class="mt-0.5 flex h-7 w-7 items-center justify-center rounded-full text-xs font-bold"
+                  class="flex h-10 w-10 items-center justify-center rounded-full font-bold"
                   style="background: rgba(56, 189, 248, 0.16); color: var(--accent-cyan)"
                 >
-                  {{ (cm.author?.name || '?').charAt(0).toUpperCase() }}
+                  {{ (post.author?.name || '?').charAt(0).toUpperCase() }}
                 </div>
                 <div>
-                  <p class="text-xs font-bold">
-                    {{ cm.author?.name }}
-                    <span class="ml-1 font-normal" style="color: var(--text-dim)">
-                      {{ formatRelativeTime(cm.created_at) }}
-                    </span>
-                  </p>
-                  <p class="mt-0.5 whitespace-pre-wrap break-words text-sm">{{ cm.content_text }}</p>
+                  <p class="font-bold leading-tight">{{ post.author?.name }}</p>
+                  <p class="text-xs" style="color: var(--text-dim)">{{ formatRelativeTime(post.created_at) }}</p>
                 </div>
               </div>
 
               <button
-                v-if="cm.can_delete"
+                v-if="post.can_delete"
                 type="button"
-                class="text-xs text-rose-400 hover:underline"
-                @click="deleteComment(post, cm)"
+                class="btn btn-outline btn-sm text-xs text-rose-400"
+                @click="deletePost(post)"
               >
                 Hapus
               </button>
             </div>
-          </div>
 
-          <!-- Comment Composer -->
-          <form v-if="auth.user" class="flex gap-2" @submit.prevent="submitComment(post)">
-            <input
-              v-model="commentDrafts[post.id]"
-              type="text"
-              maxlength="500"
-              class="pg-input flex-1 text-sm"
-              placeholder="Tulis komentar..."
-            />
-            <button
-              type="submit"
-              class="btn btn-primary btn-sm"
-              :disabled="commentSubmitting[post.id] || !(commentDrafts[post.id] || '').trim()"
+            <!-- Post Body (Plain-text escaped by Vue, never v-html) -->
+            <div v-if="post.post_type === 'styled_text'" class="pg-styled-box my-3" :class="resolveStyleClass(post.style_preset)">
+              {{ post.content_text }}
+            </div>
+
+            <template v-else>
+              <p v-if="post.content_text" class="my-2 whitespace-pre-wrap break-words text-[0.96rem] leading-relaxed">
+                {{ post.content_text }}
+              </p>
+              <div v-if="post.media_url" class="mt-3 overflow-hidden rounded-xl" style="border: 1px solid var(--border-subtle)">
+                <img
+                  :src="post.media_url"
+                  alt="Foto Playground"
+                  class="max-h-[480px] w-full cursor-zoom-in object-cover"
+                  loading="lazy"
+                  @click="lightboxUrl = post.media_url"
+                />
+              </div>
+            </template>
+
+            <!-- Counts Summary -->
+            <div
+              class="mt-4 flex flex-wrap items-center justify-between gap-2 pb-3 text-xs"
+              style="border-bottom: 1px solid var(--border-subtle); color: var(--text-muted)"
             >
-              Kirim
-            </button>
-          </form>
-          <p v-else class="text-xs" style="color: var(--text-muted)">
-            <a href="#playground-auth" class="underline" style="color: var(--accent-cyan)">Masuk dengan akun Google</a>
-            untuk ikut berkomentar.
-          </p>
-        </div>
-      </article>
+              <div class="flex flex-wrap items-center gap-2">
+                <span v-if="post.reactions_count > 0">
+                  {{ summarizeBreakdown(post.reactions_breakdown) }} · {{ post.reactions_count }} reaction
+                </span>
+                <span v-else>Belum ada reaction</span>
+              </div>
+              <button type="button" class="hover:underline" @click="toggleComments(post)">
+                {{ post.comments_count }} Komentar
+              </button>
+            </div>
 
-      <div v-if="nextCursor" class="pt-2 text-center">
-        <button type="button" class="btn btn-outline" :disabled="loadingMore" @click="loadPosts(false)">
-          {{ loadingMore ? 'Memuat...' : 'Muat Postingan Lainnya' }}
-        </button>
+            <!-- Action Bar -->
+            <div class="mt-3 flex flex-wrap items-center justify-between gap-2">
+              <div class="flex flex-wrap items-center gap-1.5">
+                <button
+                  v-for="r in REACTIONS"
+                  :key="r.id"
+                  type="button"
+                  :title="r.label"
+                  class="rounded-full px-2.5 py-1 text-xs font-semibold transition"
+                  :style="
+                    post.viewer_reaction === r.id
+                      ? 'background: rgba(56, 189, 248, 0.2); border: 1px solid rgba(56, 189, 248, 0.55); color: var(--accent-cyan);'
+                      : 'background: var(--bg-input); border: 1px solid var(--border-subtle); color: var(--text-muted);'
+                  "
+                  @click="reactToPost(post, r.id)"
+                >
+                  {{ r.emoji }}
+                  <span v-if="(post.reactions_breakdown?.[r.id] || 0) > 0" class="ml-0.5">
+                    {{ post.reactions_breakdown[r.id] }}
+                  </span>
+                </button>
+              </div>
+
+              <button type="button" class="btn btn-outline btn-sm" @click="toggleComments(post)">
+                💬 Komentar
+              </button>
+            </div>
+
+            <!-- Comments Section -->
+            <div
+              v-if="openComments[post.id]"
+              class="mt-4 space-y-3 pt-4"
+              style="border-top: 1px solid var(--border-subtle)"
+            >
+              <div v-if="commentsLoading[post.id]" class="text-xs" style="color: var(--text-muted)">
+                Memuat komentar...
+              </div>
+
+              <div v-else-if="(commentsMap[post.id] || []).length === 0" class="text-xs" style="color: var(--text-muted)">
+                Belum ada komentar.
+              </div>
+
+              <div v-else class="space-y-2.5">
+                <div
+                  v-for="cm in commentsMap[post.id]"
+                  :key="cm.id"
+                  class="rounded-xl p-3"
+                  style="background: var(--bg-input); border: 1px solid var(--border-subtle)"
+                >
+                  <div class="flex items-start justify-between gap-3">
+                    <div class="flex min-w-0 flex-1 items-start gap-2.5">
+                      <img
+                        v-if="cm.author?.avatar_url"
+                        :src="cm.author.avatar_url"
+                        :alt="cm.author.name"
+                        class="mt-0.5 h-7 w-7 shrink-0 rounded-full object-cover"
+                        referrerpolicy="no-referrer"
+                      />
+                      <div
+                        v-else
+                        class="mt-0.5 flex h-7 w-7 shrink-0 items-center justify-center rounded-full text-xs font-bold"
+                        style="background: rgba(56, 189, 248, 0.16); color: var(--accent-cyan)"
+                      >
+                        {{ (cm.author?.name || '?').charAt(0).toUpperCase() }}
+                      </div>
+                      <div class="min-w-0 flex-1">
+                        <p class="text-xs font-bold">
+                          {{ cm.author?.name }}
+                          <span class="ml-1 font-normal" style="color: var(--text-dim)">
+                            {{ formatRelativeTime(cm.created_at) }}
+                            <template v-if="cm.updated_at"> · (diedit)</template>
+                          </span>
+                        </p>
+
+                        <!-- Inline Comment Edit Form -->
+                        <form
+                          v-if="editingCommentId === cm.id"
+                          class="mt-2 flex flex-col gap-2 sm:flex-row"
+                          @submit.prevent="saveEditedComment(post, cm)"
+                        >
+                          <input
+                            v-model="editingCommentText"
+                            type="text"
+                            maxlength="500"
+                            class="pg-input flex-1 py-1.5 text-sm"
+                            placeholder="Perbarui komentar..."
+                          />
+                          <div class="flex gap-1.5">
+                            <button
+                              type="submit"
+                              class="btn btn-primary btn-sm"
+                              :disabled="editingCommentSaving || !editingCommentText.trim()"
+                            >
+                              {{ editingCommentSaving ? '...' : 'Simpan' }}
+                            </button>
+                            <button
+                              type="button"
+                              class="btn btn-outline btn-sm"
+                              :disabled="editingCommentSaving"
+                              @click="cancelEditComment"
+                            >
+                              Batal
+                            </button>
+                          </div>
+                        </form>
+
+                        <p v-else class="mt-0.5 whitespace-pre-wrap break-words text-sm">
+                          {{ cm.content_text }}
+                        </p>
+                      </div>
+                    </div>
+
+                    <div v-if="editingCommentId !== cm.id && (cm.can_edit || cm.can_delete)" class="flex shrink-0 items-center gap-2">
+                      <button
+                        v-if="cm.can_edit"
+                        type="button"
+                        class="text-xs hover:underline"
+                        style="color: var(--accent-cyan)"
+                        @click="startEditComment(cm)"
+                      >
+                        Edit
+                      </button>
+                      <button
+                        v-if="cm.can_delete"
+                        type="button"
+                        class="text-xs text-rose-400 hover:underline"
+                        @click="deleteComment(post, cm)"
+                      >
+                        Hapus
+                      </button>
+                    </div>
+                  </div>
+                </div>
+              </div>
+
+              <!-- Comment Composer -->
+              <form v-if="auth.user" class="flex gap-2" @submit.prevent="submitComment(post)">
+                <input
+                  v-model="commentDrafts[post.id]"
+                  type="text"
+                  maxlength="500"
+                  class="pg-input flex-1 text-sm"
+                  placeholder="Tulis komentar..."
+                />
+                <button
+                  type="submit"
+                  class="btn btn-primary btn-sm"
+                  :disabled="commentSubmitting[post.id] || !(commentDrafts[post.id] || '').trim()"
+                >
+                  Kirim
+                </button>
+              </form>
+              <p v-else class="text-xs" style="color: var(--text-muted)">
+                <a href="#playground-auth" class="underline" style="color: var(--accent-cyan)">Masuk dengan akun Google</a>
+                untuk ikut berkomentar.
+              </p>
+            </div>
+          </article>
+
+          <div v-if="nextCursor" class="pt-2 text-center">
+            <button type="button" class="btn btn-outline" :disabled="loadingMore" @click="loadPosts(false)">
+              {{ loadingMore ? 'Memuat...' : 'Muat Postingan Lainnya' }}
+            </button>
+          </div>
+        </section>
       </div>
-    </section>
+    </div>
 
     <!-- Image Lightbox Modal -->
     <div
@@ -467,6 +575,7 @@ const REACTIONS = [
 const googleBtnRef = ref(null);
 const imageInputRef = ref(null);
 const lightboxUrl = ref('');
+const feedFilter = ref('all');
 
 const posts = ref([]);
 const nextCursor = ref(null);
@@ -489,6 +598,10 @@ const commentsLoading = reactive({});
 const commentDrafts = reactive({});
 const commentSubmitting = reactive({});
 
+const editingCommentId = ref(null);
+const editingCommentText = ref('');
+const editingCommentSaving = ref(false);
+
 const ALLOWED_PRESET_SET = new Set(STYLE_PRESETS.map((p) => p.id));
 const resolveStyleClass = (preset) =>
   ALLOWED_PRESET_SET.has(preset) ? `pg-style-${preset}` : 'pg-style-ocean';
@@ -501,6 +614,12 @@ const canSubmitPost = computed(() => {
 const switchMode = (modeId) => {
   composer.postType = modeId;
   composerError.value = '';
+};
+
+const setFeedFilter = async (mode) => {
+  if (feedFilter.value === mode) return;
+  feedFilter.value = mode;
+  await loadPosts(true);
 };
 
 const triggerImagePicker = () => {
@@ -546,6 +665,9 @@ const loadPosts = async (reset = true) => {
   }
   try {
     const params = new URLSearchParams({ limit: '15' });
+    if (feedFilter.value === 'mine' && auth.user?.id) {
+      params.set('user_id', String(auth.user.id));
+    }
     if (!reset && nextCursor.value) {
       params.set('cursor', String(nextCursor.value));
     }
@@ -713,6 +835,42 @@ const submitComment = async (post) => {
   }
 };
 
+const startEditComment = (cm) => {
+  editingCommentId.value = cm.id;
+  editingCommentText.value = cm.content_text || '';
+};
+
+const cancelEditComment = () => {
+  editingCommentId.value = null;
+  editingCommentText.value = '';
+};
+
+const saveEditedComment = async (post, cm) => {
+  const text = editingCommentText.value.trim();
+  if (!text || editingCommentSaving.value) return;
+  editingCommentSaving.value = true;
+  try {
+    const res = await fetch(`${API_BASE}/v1/playground/comments/${cm.id}`, {
+      method: 'PATCH',
+      headers: {
+        'Content-Type': 'application/json',
+        ...authHeaders(),
+      },
+      body: JSON.stringify({ content_text: text }),
+    });
+    const data = await res.json().catch(() => ({}));
+    if (!res.ok) throw new Error(data.error || `HTTP ${res.status}`);
+    cm.content_text = data.content_text || text;
+    cm.updated_at = data.updated_at || new Date().toISOString();
+    cancelEditComment();
+    toast.showToast('Komentar diperbarui.');
+  } catch (err) {
+    toast.showToast(err.message || 'Gagal memperbarui komentar.');
+  } finally {
+    editingCommentSaving.value = false;
+  }
+};
+
 const deleteComment = async (post, cm) => {
   if (!window.confirm('Hapus komentar ini?')) return;
   try {
@@ -721,6 +879,7 @@ const deleteComment = async (post, cm) => {
       headers: authHeaders(),
     });
     if (!res.ok && res.status !== 204) throw new Error(`HTTP ${res.status}`);
+    if (editingCommentId.value === cm.id) cancelEditComment();
     commentsMap[post.id] = (commentsMap[post.id] || []).filter((c) => c.id !== cm.id);
     post.comments_count = commentsMap[post.id].length;
   } catch {
@@ -749,6 +908,7 @@ const formatRelativeTime = (iso) => {
 
 const handleLogout = async () => {
   await auth.logout();
+  feedFilter.value = 'all';
   await loadPosts(true);
   toast.showToast('Anda telah keluar.');
   await nextTick();
