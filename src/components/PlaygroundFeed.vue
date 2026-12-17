@@ -1,8 +1,43 @@
 <template>
   <main class="container relative z-10 pb-16 pt-28">
-    <div class="grid grid-cols-1 items-start gap-6 lg:grid-cols-[310px_minmax(0,1fr)]">
-      <!-- Left Sidebar: User Profile & Info -->
-      <aside id="playground-auth" class="space-y-4 lg:sticky lg:top-24">
+    <div class="grid grid-cols-1 items-start gap-6 lg:grid-cols-[310px_minmax(0,1fr)] lg:grid-rows-[auto_1fr]">
+      <!-- Header Section: First on mobile, top of right column on desktop -->
+      <section class="order-1 flex flex-col gap-3 sm:flex-row sm:items-end sm:justify-between lg:col-start-2 lg:row-start-1">
+        <div>
+          <span class="section-tag">Social Space • Public Read-Only</span>
+          <h1 class="mt-2 text-3xl font-extrabold tracking-tight sm:text-4xl">
+            Idebox <span class="gradient-text">Playground</span>
+          </h1>
+          <p class="mt-1 text-sm" style="color: var(--text-muted)">
+            Berbagi status bergaya sosial media, foto tersimpan di Google Drive, reaction &amp; komentar.
+          </p>
+        </div>
+        <div class="flex flex-wrap items-center gap-2 self-start">
+          <button
+            type="button"
+            class="btn btn-outline btn-sm"
+            :title="autoRefreshEnabled ? 'Auto-refresh tiap 20 detik aktif (klik untuk jeda)' : 'Auto-refresh dijeda (klik untuk aktifkan)'"
+            @click="toggleAutoRefresh"
+          >
+            <span
+              class="h-2 w-2 rounded-full"
+              :class="autoRefreshEnabled ? 'bg-emerald-400 animate-pulse' : 'bg-slate-500'"
+            ></span>
+            <span>{{ autoRefreshEnabled ? 'Auto 20d' : 'Auto Jeda' }}</span>
+          </button>
+          <button
+            type="button"
+            class="btn btn-outline btn-sm"
+            :disabled="loadingFeed"
+            @click="loadPosts(true)"
+          >
+            {{ loadingFeed ? 'Memuat...' : '↻ Segarkan Feed' }}
+          </button>
+        </div>
+      </section>
+
+      <!-- User Profile & Info: Below title on mobile, sticky left sidebar on desktop -->
+      <aside id="playground-auth" class="order-2 space-y-4 lg:sticky lg:top-24 lg:col-start-1 lg:row-span-2 lg:row-start-1">
         <section class="pg-card p-5">
           <div v-if="auth.checking" class="text-sm" style="color: var(--text-muted)">
             Memeriksa sesi Google Anda...
@@ -121,41 +156,8 @@
         </section>
       </aside>
 
-      <!-- Right Main Column: Header, Composer & Feed -->
-      <div class="min-w-0 space-y-6">
-        <section class="flex flex-col gap-3 sm:flex-row sm:items-end sm:justify-between">
-          <div>
-            <span class="section-tag">Social Space • Public Read-Only</span>
-            <h1 class="mt-2 text-3xl font-extrabold tracking-tight sm:text-4xl">
-              Idebox <span class="gradient-text">Playground</span>
-            </h1>
-            <p class="mt-1 text-sm" style="color: var(--text-muted)">
-              Berbagi status bergaya sosial media, foto tersimpan di Google Drive, reaction &amp; komentar.
-            </p>
-          </div>
-          <div class="flex flex-wrap items-center gap-2 self-start">
-            <button
-              type="button"
-              class="btn btn-outline btn-sm"
-              :title="autoRefreshEnabled ? 'Auto-refresh tiap 20 detik aktif (klik untuk jeda)' : 'Auto-refresh dijeda (klik untuk aktifkan)'"
-              @click="toggleAutoRefresh"
-            >
-              <span
-                class="h-2 w-2 rounded-full"
-                :class="autoRefreshEnabled ? 'bg-emerald-400 animate-pulse' : 'bg-slate-500'"
-              ></span>
-              <span>{{ autoRefreshEnabled ? 'Auto 20d' : 'Auto Jeda' }}</span>
-            </button>
-            <button
-              type="button"
-              class="btn btn-outline btn-sm"
-              :disabled="loadingFeed"
-              @click="loadPosts(true)"
-            >
-              {{ loadingFeed ? 'Memuat...' : '↻ Segarkan Feed' }}
-            </button>
-          </div>
-        </section>
+      <!-- Main Column: Composer & Feed -->
+      <div class="order-3 min-w-0 space-y-6 lg:col-start-2 lg:row-start-2">
 
         <!-- Composer (Only for Authenticated Google Users) -->
         <section v-if="auth.user" class="pg-card p-5">
