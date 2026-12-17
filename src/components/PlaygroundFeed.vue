@@ -116,7 +116,7 @@
           <ul class="mt-3 space-y-2 text-xs leading-relaxed" style="color: var(--text-muted)">
             <li>📝 Status teks &amp; kartu berwarna gaya sosial media</li>
             <li>🖼️ Upload gambar tersimpan otomatis di Google Drive</li>
-            <li>💬 Reaction &amp; komentar interaktif (bisa edit &amp; hapus)</li>
+            <li>💬 Reaction &amp; komentar interaktif</li>
           </ul>
         </section>
       </aside>
@@ -513,10 +513,22 @@
             </div>
           </article>
 
-          <div v-if="nextCursor" class="pt-2 text-center">
-            <button type="button" class="btn btn-outline" :disabled="loadingMore" @click="loadPosts(false)">
-              {{ loadingMore ? 'Memuat...' : 'Muat Postingan Lainnya' }}
+          <!-- Infinite Scroll Sentinel (max 10 posts per batch) -->
+          <div ref="loadMoreSentinelRef" class="pt-2 text-center">
+            <div v-if="loadingMore" class="pg-card py-3 text-xs" style="color: var(--text-muted)">
+              Memuat postingan berikutnya...
+            </div>
+            <button
+              v-else-if="nextCursor"
+              type="button"
+              class="btn btn-outline btn-sm"
+              @click="loadPosts(false)"
+            >
+              Muat Postingan Lainnya
             </button>
+            <p v-else-if="posts.length > 0" class="text-xs" style="color: var(--text-dim)">
+              Semua postingan sudah ditampilkan ({{ posts.length }} post)
+            </p>
           </div>
         </section>
       </div>
@@ -541,7 +553,7 @@
 </template>
 
 <script setup>
-import { computed, nextTick, onMounted, reactive, ref, watch } from 'vue';
+import { computed, nextTick, onMounted, onUnmounted, reactive, ref, watch } from 'vue';
 import { API_BASE } from '../stores/siteNav';
 import { useAuthStore } from '../stores/auth';
 import { useToastStore } from '../stores/toast';
@@ -574,8 +586,10 @@ const REACTIONS = [
 
 const googleBtnRef = ref(null);
 const imageInputRef = ref(null);
+const loadMoreSentinelRef = ref(null);
 const lightboxUrl = ref('');
 const feedFilter = ref('all');
+let feedObserver = null;
 
 const posts = ref([]);
 const nextCursor = ref(null);
@@ -658,13 +672,14 @@ const authHeaders = () =>
   auth.token ? { Authorization: `Bearer ${auth.token}` } : {};
 
 const loadPosts = async (reset = true) => {
+  if (!reset && (loadingMore.value || loadingFeed.value || !nextCursor.value)) return;
   if (reset) {
     loadingFeed.value = true;
   } else {
     loadingMore.value = true;
   }
   try {
-    const params = new URLSearchParams({ limit: '15' });
+    const params = new URLSearchParams({ limit: '10' });
     if (feedFilter.value === 'mine' && auth.user?.id) {
       params.set('user_id', String(auth.user.id));
     }
@@ -954,10 +969,40 @@ watch(
   }
 );
 
+const setupInfiniteScroll = () => {
+  if (feedObserver) {
+    feedObserver.disconnect();
+    feedObserver = null;
+  }
+  if (typeof IntersectionObserver === 'undefined' || !loadMoreSentinelRef.value) return;
+  feedObserver = new IntersectionObserver(
+    (entries) => {
+      const entry = entries[0];
+      if (entry?.isIntersecting && nextCursor.value && !loadingMore.value && !loadingFeed.value) {
+        loadPosts(false);
+      }
+    },
+    { rootMargin: '240px' }
+  );
+  feedObserver.observe(loadMoreSentinelRef.value);
+};
+
+watch(loadMoreSentinelRef, () => {
+  setupInfiniteScroll();
+});
+
 onMounted(async () => {
   await auth.fetchConfigAndSession();
   await loadPosts(true);
   await nextTick();
+  setupInfiniteScroll();
   initGoogleButton();
+});
+
+onUnmounted(() => {
+  if (feedObserver) {
+    feedObserver.disconnect();
+    feedObserver = null;
+  }
 });
 </script>

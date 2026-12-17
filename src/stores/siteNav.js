@@ -12,6 +12,8 @@ const DEFAULT_BRAND = {
   status: 'Open for Work',
   headerCtaText: 'Mari Diskusi',
   headerCtaTarget: 'contact',
+  favicon: '',
+  playgroundFavicon: '',
 };
 
 const DEFAULT_NAV_LINKS = [
