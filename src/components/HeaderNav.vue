@@ -16,31 +16,29 @@
           <li
             v-for="item in siteNav.visibleNavItems"
             :key="item.id"
-            :class="{ 'nav-dropdown': item.children && item.children.length > 0 }"
-            @mouseenter="item.children?.length ? openDropdown(item.id) : null"
-            @mouseleave="item.children?.length ? scheduleCloseDropdown(item.id) : null"
+            :class="{
+              'nav-dropdown': item.children && item.children.length > 0,
+              'is-open': isDropdownOpen(item.id),
+            }"
+            @mouseenter="item.children?.length ? openHover(item.id) : null"
+            @mouseleave="item.children?.length ? scheduleCloseHover(item.id) : null"
           >
             <template v-if="item.children && item.children.length > 0">
               <button
                 type="button"
                 class="nav-link nav-dropdown-trigger"
-                :class="{ active: isGroupActive(item) || openDropdownId === item.id }"
-                :aria-expanded="openDropdownId === item.id ? 'true' : 'false'"
+                :class="{ active: isGroupActive(item) || isDropdownOpen(item.id) }"
+                :aria-expanded="isDropdownOpen(item.id) ? 'true' : 'false'"
                 aria-haspopup="true"
-                @click="toggleDropdown(item.id)"
+                @click="togglePin(item.id)"
               >
                 <span>{{ item.label }}</span>
-                <svg class="nav-chevron" :class="{ rotated: openDropdownId === item.id }" width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true">
+                <svg class="nav-chevron" :class="{ rotated: isDropdownOpen(item.id) }" width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true">
                   <polyline points="6 9 12 15 18 9" />
                 </svg>
               </button>
-              <Transition name="nav-drop">
-                <ul
-                  v-show="openDropdownId === item.id"
-                  class="nav-dropdown-menu"
-                  @mouseenter="openDropdown(item.id)"
-                  @mouseleave="scheduleCloseDropdown(item.id)"
-                >
+              <div class="nav-dropdown-panel">
+                <ul class="nav-dropdown-menu">
                   <li v-for="child in item.children" :key="child.id">
                     <a
                       :href="child.href"
@@ -54,7 +52,7 @@
                     </a>
                   </li>
                 </ul>
-              </Transition>
+              </div>
             </template>
             <a
               v-else
@@ -166,9 +164,12 @@ const themeStore = useThemeStore();
 const desktopNavRef = ref(null);
 const isScrolled = ref(false);
 const isMobileMenuOpen = ref(false);
-const openDropdownId = ref(null);
+const hoveredDropdownId = ref(null);
+const pinnedDropdownId = ref(null);
 const openMobileGroupId = ref('idebox');
 let closeDropdownTimer = null;
+
+const isDropdownOpen = (id) => hoveredDropdownId.value === id || pinnedDropdownId.value === id;
 
 const clearCloseDropdownTimer = () => {
   if (closeDropdownTimer) {
@@ -177,23 +178,24 @@ const clearCloseDropdownTimer = () => {
   }
 };
 
-const openDropdown = (id) => {
+const openHover = (id) => {
   clearCloseDropdownTimer();
-  openDropdownId.value = id;
+  hoveredDropdownId.value = id;
 };
 
 const closeDropdownNow = () => {
   clearCloseDropdownTimer();
-  openDropdownId.value = null;
+  hoveredDropdownId.value = null;
+  pinnedDropdownId.value = null;
 };
 
-const scheduleCloseDropdown = (id) => {
+const scheduleCloseHover = (id) => {
   clearCloseDropdownTimer();
   closeDropdownTimer = setTimeout(() => {
-    if (openDropdownId.value === id) {
-      openDropdownId.value = null;
+    if (hoveredDropdownId.value === id) {
+      hoveredDropdownId.value = null;
     }
-  }, 160);
+  }, 300);
 };
 
 const isExternal = (href = '') =>
@@ -203,9 +205,9 @@ const isPlaygroundLink = (href = '') =>
 const isGroupActive = (item) =>
   Array.isArray(item?.children) && item.children.some((c) => isPlaygroundLink(c.href));
 
-const toggleDropdown = (id) => {
+const togglePin = (id) => {
   clearCloseDropdownTimer();
-  openDropdownId.value = openDropdownId.value === id ? null : id;
+  pinnedDropdownId.value = pinnedDropdownId.value === id ? null : id;
 };
 
 const handleScroll = () => {
@@ -213,13 +215,17 @@ const handleScroll = () => {
 };
 
 const handleOutsideClick = (event) => {
-  if (openDropdownId.value && desktopNavRef.value && !desktopNavRef.value.contains(event.target)) {
-    openDropdownId.value = null;
+  if (
+    (pinnedDropdownId.value || hoveredDropdownId.value) &&
+    desktopNavRef.value &&
+    !desktopNavRef.value.contains(event.target)
+  ) {
+    closeDropdownNow();
   }
 };
 
 const handleKeyDown = (event) => {
-  if (event.key === 'Escape') openDropdownId.value = null;
+  if (event.key === 'Escape') closeDropdownNow();
 };
 
 onMounted(() => {
