@@ -1,0 +1,803 @@
+<template>
+  <main class="relative z-10 mx-auto max-w-3xl px-4 pb-16 pt-28">
+    <!-- Hero / Page Header -->
+    <section class="mb-6 flex flex-col gap-3 sm:flex-row sm:items-end sm:justify-between">
+      <div>
+        <span class="section-tag">Social Space • Public Read-Only</span>
+        <h1 class="mt-2 text-3xl font-extrabold tracking-tight sm:text-4xl">
+          Idebox <span class="gradient-text">Playground</span>
+        </h1>
+        <p class="mt-1 text-sm" style="color: var(--text-muted)">
+          Berbagi status bergaya sosial media, foto tersimpan di Google Drive, reaction &amp; komentar.
+        </p>
+      </div>
+      <button
+        type="button"
+        class="btn btn-outline btn-sm self-start"
+        :disabled="loadingFeed"
+        @click="loadPosts(true)"
+      >
+        {{ loadingFeed ? 'Memuat...' : '↻ Segarkan Feed' }}
+      </button>
+    </section>
+
+    <!-- Auth Gate / Profile Strip -->
+    <section id="playground-auth" class="pg-card mb-6 p-5">
+      <div v-if="auth.checking" class="text-sm" style="color: var(--text-muted)">
+        Memeriksa sesi Google Anda...
+      </div>
+
+      <div v-else-if="auth.user" class="flex flex-wrap items-center justify-between gap-4">
+        <div class="flex items-center gap-3">
+          <img
+            v-if="auth.user.avatar_url"
+            :src="auth.user.avatar_url"
+            :alt="auth.user.name"
+            class="h-11 w-11 rounded-full object-cover"
+            style="border: 1px solid var(--border-subtle)"
+            referrerpolicy="no-referrer"
+          />
+          <div
+            v-else
+            class="flex h-11 w-11 items-center justify-center rounded-full font-bold"
+            style="background: rgba(56, 189, 248, 0.16); color: var(--accent-cyan)"
+          >
+            {{ (auth.user.name || 'U').charAt(0).toUpperCase() }}
+          </div>
+          <div>
+            <p class="font-bold leading-tight">{{ auth.user.name }}</p>
+            <p class="text-xs" style="color: var(--text-muted)">{{ auth.user.email }}</p>
+          </div>
+        </div>
+
+        <button type="button" class="btn btn-outline btn-sm" @click="handleLogout">
+          Keluar
+        </button>
+      </div>
+
+      <div v-else class="flex flex-col gap-4 sm:flex-row sm:items-center sm:justify-between">
+        <div class="flex items-start gap-3">
+          <!-- Gmail / Google badge icon -->
+          <div
+            class="flex h-11 w-11 shrink-0 items-center justify-center rounded-xl"
+            style="background: rgba(239, 68, 68, 0.12); border: 1px solid rgba(239, 68, 68, 0.25)"
+            aria-hidden="true"
+          >
+            <svg width="22" height="22" viewBox="0 0 24 24">
+              <path fill="#EA4335" d="M24 5.457v13.909c0 .904-.732 1.636-1.636 1.636h-3.819V11.73L12 16.64l-6.545-4.91v9.273H1.636A1.636 1.636 0 0 1 0 19.366V5.457c0-2.023 2.309-3.178 3.927-1.964L5.455 4.64 12 9.548l6.545-4.91 1.528-1.145C21.69 2.28 24 3.434 24 5.457z" />
+            </svg>
+          </div>
+          <div>
+            <p class="font-bold">Masuk dengan Akun Google</p>
+            <p class="text-xs" style="color: var(--text-muted)">
+              Pengunjung publik hanya dapat melihat feed (read-only). Login akun Google untuk posting, like, dan komentar.
+            </p>
+            <p v-if="auth.authError" class="mt-1 text-xs text-rose-400">
+              {{ auth.authError }}
+            </p>
+            <p v-if="!auth.googleClientId && !auth.checking" class="mt-1 text-xs text-amber-400">
+              GOOGLE_OAUTH_CLIENT_ID belum dikonfigurasi di server API.
+            </p>
+          </div>
+        </div>
+
+        <div class="flex flex-col items-start gap-2 sm:items-end">
+          <div ref="googleBtnRef" class="min-h-[40px]"></div>
+          <span v-if="auth.signingIn" class="text-xs" style="color: var(--accent-cyan)">
+            Memverifikasi akun Google...
+          </span>
+        </div>
+      </div>
+    </section>
+
+    <!-- Composer (Only for Authenticated Google Users) -->
+    <section v-if="auth.user" class="pg-card mb-6 p-5">
+      <div class="mb-4 flex flex-wrap items-center gap-2">
+        <button
+          v-for="mode in COMPOSER_MODES"
+          :key="mode.id"
+          type="button"
+          class="btn btn-sm"
+          :class="composer.postType === mode.id ? 'btn-primary' : 'btn-outline'"
+          @click="switchMode(mode.id)"
+        >
+          <span>{{ mode.icon }}</span>
+          <span>{{ mode.label }}</span>
+        </button>
+      </div>
+
+      <!-- Mode 1: Plain Text -->
+      <div v-if="composer.postType === 'text'">
+        <textarea
+          v-model="composer.text"
+          rows="3"
+          maxlength="2000"
+          class="pg-input resize-y"
+          placeholder="Apa yang sedang Anda pikirkan hari ini?"
+        ></textarea>
+        <div class="mt-1 flex justify-end text-xs" style="color: var(--text-dim)">
+          {{ composer.text.length }} / 2000
+        </div>
+      </div>
+
+      <!-- Mode 2: Facebook-style Styled Text -->
+      <div v-else-if="composer.postType === 'styled_text'">
+        <div class="pg-styled-box mb-3" :class="`pg-style-${composer.stylePreset}`">
+          <textarea
+            v-model="composer.text"
+            rows="3"
+            maxlength="220"
+            class="w-full resize-none bg-transparent text-center font-bold text-white placeholder-white/70 outline-none"
+            placeholder="Tulis status singkat dengan latar berwarna..."
+          ></textarea>
+        </div>
+
+        <div class="flex flex-wrap items-center justify-between gap-3">
+          <div class="flex flex-wrap items-center gap-2">
+            <span class="text-xs font-semibold" style="color: var(--text-muted)">Tema Kartu:</span>
+            <button
+              v-for="preset in STYLE_PRESETS"
+              :key="preset.id"
+              type="button"
+              :title="preset.label"
+              class="h-7 w-7 rounded-full transition-transform"
+              :class="[
+                `pg-style-${preset.id}`,
+                composer.stylePreset === preset.id ? 'scale-110 ring-2 ring-white' : 'opacity-75 hover:opacity-100',
+              ]"
+              @click="composer.stylePreset = preset.id"
+            ></button>
+          </div>
+          <span class="text-xs" style="color: var(--text-dim)">
+            {{ composer.text.length }} / 220
+          </span>
+        </div>
+      </div>
+
+      <!-- Mode 3: Image Upload (Google Drive) -->
+      <div v-else-if="composer.postType === 'image'" class="space-y-3">
+        <div
+          class="flex flex-col items-center justify-center rounded-xl border border-dashed p-5 text-center"
+          style="border-color: var(--border-hover); background: var(--bg-input)"
+        >
+          <input
+            ref="imageInputRef"
+            type="file"
+            accept="image/jpeg,image/png,image/webp,image/gif"
+            class="hidden"
+            @change="handleImageSelected"
+          />
+          <template v-if="composer.imagePreviewUrl">
+            <img
+              :src="composer.imagePreviewUrl"
+              alt="Preview gambar"
+              class="mb-3 max-h-72 rounded-xl object-contain"
+            />
+            <div class="flex gap-2">
+              <button type="button" class="btn btn-outline btn-sm" @click="triggerImagePicker">
+                Ganti Gambar
+              </button>
+              <button type="button" class="btn btn-outline btn-sm text-rose-400" @click="clearSelectedImage">
+                Hapus
+              </button>
+            </div>
+          </template>
+          <template v-else>
+            <p class="text-sm font-semibold">Pilih Foto / Gambar (JPG, PNG, WebP, GIF • Maks 5 MB)</p>
+            <p class="mt-1 text-xs" style="color: var(--text-muted)">
+              File akan otomatis disimpan ke Google Drive Idebox.
+            </p>
+            <button type="button" class="btn btn-outline btn-sm mt-3" @click="triggerImagePicker">
+              Pilih Gambar
+            </button>
+          </template>
+        </div>
+
+        <textarea
+          v-model="composer.text"
+          rows="2"
+          maxlength="2000"
+          class="pg-input resize-y"
+          placeholder="Tulis caption foto (opsional)..."
+        ></textarea>
+      </div>
+
+      <p v-if="composerError" class="mt-3 text-xs text-rose-400">{{ composerError }}</p>
+
+      <div class="mt-4 flex items-center justify-end">
+        <button
+          type="button"
+          class="btn btn-primary"
+          :disabled="posting || !canSubmitPost"
+          @click="submitPost"
+        >
+          {{ posting ? 'Mengirim...' : 'Posting Sekarang' }}
+        </button>
+      </div>
+    </section>
+
+    <!-- Social Feed -->
+    <section class="space-y-5">
+      <div v-if="loadingFeed && posts.length === 0" class="pg-card p-8 text-center text-sm" style="color: var(--text-muted)">
+        Memuat postingan Playground...
+      </div>
+
+      <div v-else-if="posts.length === 0" class="pg-card p-8 text-center text-sm" style="color: var(--text-muted)">
+        Belum ada postingan. Jadilah yang pertama berbagi di Playground!
+      </div>
+
+      <article v-for="post in posts" :key="post.id" class="pg-card overflow-hidden p-5">
+        <!-- Author Row -->
+        <div class="mb-3 flex items-start justify-between gap-3">
+          <div class="flex items-center gap-3">
+            <img
+              v-if="post.author?.avatar_url"
+              :src="post.author.avatar_url"
+              :alt="post.author.name"
+              class="h-10 w-10 rounded-full object-cover"
+              style="border: 1px solid var(--border-subtle)"
+              referrerpolicy="no-referrer"
+            />
+            <div
+              v-else
+              class="flex h-10 w-10 items-center justify-center rounded-full font-bold"
+              style="background: rgba(56, 189, 248, 0.16); color: var(--accent-cyan)"
+            >
+              {{ (post.author?.name || '?').charAt(0).toUpperCase() }}
+            </div>
+            <div>
+              <p class="font-bold leading-tight">{{ post.author?.name }}</p>
+              <p class="text-xs" style="color: var(--text-dim)">{{ formatRelativeTime(post.created_at) }}</p>
+            </div>
+          </div>
+
+          <button
+            v-if="post.can_delete"
+            type="button"
+            class="btn btn-outline btn-sm text-xs text-rose-400"
+            @click="deletePost(post)"
+          >
+            Hapus
+          </button>
+        </div>
+
+        <!-- Post Body (Plain-text escaped by Vue, never v-html) -->
+        <div v-if="post.post_type === 'styled_text'" class="pg-styled-box my-3" :class="resolveStyleClass(post.style_preset)">
+          {{ post.content_text }}
+        </div>
+
+        <template v-else>
+          <p v-if="post.content_text" class="my-2 whitespace-pre-wrap break-words text-[0.96rem] leading-relaxed">
+            {{ post.content_text }}
+          </p>
+          <div v-if="post.media_url" class="mt-3 overflow-hidden rounded-xl" style="border: 1px solid var(--border-subtle)">
+            <img
+              :src="post.media_url"
+              alt="Foto Playground"
+              class="max-h-[480px] w-full cursor-zoom-in object-cover"
+              loading="lazy"
+              @click="lightboxUrl = post.media_url"
+            />
+          </div>
+        </template>
+
+        <!-- Counts Summary -->
+        <div
+          class="mt-4 flex flex-wrap items-center justify-between gap-2 pb-3 text-xs"
+          style="border-bottom: 1px solid var(--border-subtle); color: var(--text-muted)"
+        >
+          <div class="flex flex-wrap items-center gap-2">
+            <span v-if="post.reactions_count > 0">
+              {{ summarizeBreakdown(post.reactions_breakdown) }} · {{ post.reactions_count }} reaction
+            </span>
+            <span v-else>Belum ada reaction</span>
+          </div>
+          <button type="button" class="hover:underline" @click="toggleComments(post)">
+            {{ post.comments_count }} Komentar
+          </button>
+        </div>
+
+        <!-- Action Bar -->
+        <div class="mt-3 flex flex-wrap items-center justify-between gap-2">
+          <div class="flex flex-wrap items-center gap-1.5">
+            <button
+              v-for="r in REACTIONS"
+              :key="r.id"
+              type="button"
+              :title="r.label"
+              class="rounded-full px-2.5 py-1 text-xs font-semibold transition"
+              :style="
+                post.viewer_reaction === r.id
+                  ? 'background: rgba(56, 189, 248, 0.2); border: 1px solid rgba(56, 189, 248, 0.55); color: var(--accent-cyan);'
+                  : 'background: var(--bg-input); border: 1px solid var(--border-subtle); color: var(--text-muted);'
+              "
+              @click="reactToPost(post, r.id)"
+            >
+              {{ r.emoji }}
+              <span v-if="(post.reactions_breakdown?.[r.id] || 0) > 0" class="ml-0.5">
+                {{ post.reactions_breakdown[r.id] }}
+              </span>
+            </button>
+          </div>
+
+          <button type="button" class="btn btn-outline btn-sm" @click="toggleComments(post)">
+            💬 Komentar
+          </button>
+        </div>
+
+        <!-- Comments Section -->
+        <div
+          v-if="openComments[post.id]"
+          class="mt-4 space-y-3 pt-4"
+          style="border-top: 1px solid var(--border-subtle)"
+        >
+          <div v-if="commentsLoading[post.id]" class="text-xs" style="color: var(--text-muted)">
+            Memuat komentar...
+          </div>
+
+          <div v-else-if="(commentsMap[post.id] || []).length === 0" class="text-xs" style="color: var(--text-muted)">
+            Belum ada komentar.
+          </div>
+
+          <div v-else class="space-y-2.5">
+            <div
+              v-for="cm in commentsMap[post.id]"
+              :key="cm.id"
+              class="flex items-start justify-between gap-3 rounded-xl p-3"
+              style="background: var(--bg-input); border: 1px solid var(--border-subtle)"
+            >
+              <div class="flex items-start gap-2.5">
+                <img
+                  v-if="cm.author?.avatar_url"
+                  :src="cm.author.avatar_url"
+                  :alt="cm.author.name"
+                  class="mt-0.5 h-7 w-7 rounded-full object-cover"
+                  referrerpolicy="no-referrer"
+                />
+                <div
+                  v-else
+                  class="mt-0.5 flex h-7 w-7 items-center justify-center rounded-full text-xs font-bold"
+                  style="background: rgba(56, 189, 248, 0.16); color: var(--accent-cyan)"
+                >
+                  {{ (cm.author?.name || '?').charAt(0).toUpperCase() }}
+                </div>
+                <div>
+                  <p class="text-xs font-bold">
+                    {{ cm.author?.name }}
+                    <span class="ml-1 font-normal" style="color: var(--text-dim)">
+                      {{ formatRelativeTime(cm.created_at) }}
+                    </span>
+                  </p>
+                  <p class="mt-0.5 whitespace-pre-wrap break-words text-sm">{{ cm.content_text }}</p>
+                </div>
+              </div>
+
+              <button
+                v-if="cm.can_delete"
+                type="button"
+                class="text-xs text-rose-400 hover:underline"
+                @click="deleteComment(post, cm)"
+              >
+                Hapus
+              </button>
+            </div>
+          </div>
+
+          <!-- Comment Composer -->
+          <form v-if="auth.user" class="flex gap-2" @submit.prevent="submitComment(post)">
+            <input
+              v-model="commentDrafts[post.id]"
+              type="text"
+              maxlength="500"
+              class="pg-input flex-1 text-sm"
+              placeholder="Tulis komentar..."
+            />
+            <button
+              type="submit"
+              class="btn btn-primary btn-sm"
+              :disabled="commentSubmitting[post.id] || !(commentDrafts[post.id] || '').trim()"
+            >
+              Kirim
+            </button>
+          </form>
+          <p v-else class="text-xs" style="color: var(--text-muted)">
+            <a href="#playground-auth" class="underline" style="color: var(--accent-cyan)">Masuk dengan akun Google</a>
+            untuk ikut berkomentar.
+          </p>
+        </div>
+      </article>
+
+      <div v-if="nextCursor" class="pt-2 text-center">
+        <button type="button" class="btn btn-outline" :disabled="loadingMore" @click="loadPosts(false)">
+          {{ loadingMore ? 'Memuat...' : 'Muat Postingan Lainnya' }}
+        </button>
+      </div>
+    </section>
+
+    <!-- Image Lightbox Modal -->
+    <div
+      v-if="lightboxUrl"
+      class="fixed inset-0 z-[100] flex items-center justify-center bg-black/85 p-4"
+      @click.self="lightboxUrl = ''"
+    >
+      <button
+        type="button"
+        class="btn btn-outline btn-sm fixed right-5 top-5 text-white"
+        @click="lightboxUrl = ''"
+      >
+        ✕ Tutup
+      </button>
+      <img :src="lightboxUrl" alt="Preview penuh" class="max-h-[90vh] max-w-full rounded-xl object-contain" />
+    </div>
+  </main>
+</template>
+
+<script setup>
+import { computed, nextTick, onMounted, reactive, ref, watch } from 'vue';
+import { API_BASE } from '../stores/siteNav';
+import { useAuthStore } from '../stores/auth';
+import { useToastStore } from '../stores/toast';
+
+const auth = useAuthStore();
+const toast = useToastStore();
+
+const COMPOSER_MODES = [
+  { id: 'text', label: 'Teks', icon: '📝' },
+  { id: 'styled_text', label: 'Styled Text', icon: '🎨' },
+  { id: 'image', label: 'Foto / Gambar', icon: '🖼️' },
+];
+
+const STYLE_PRESETS = [
+  { id: 'ocean', label: 'Ocean Blue' },
+  { id: 'sunset', label: 'Sunset Pink' },
+  { id: 'emerald', label: 'Emerald Teal' },
+  { id: 'violet', label: 'Violet Glow' },
+  { id: 'midnight', label: 'Midnight Cyan' },
+  { id: 'coral', label: 'Coral Rose' },
+];
+
+const REACTIONS = [
+  { id: 'like', emoji: '👍', label: 'Like' },
+  { id: 'love', emoji: '❤️', label: 'Love' },
+  { id: 'haha', emoji: '😂', label: 'Haha' },
+  { id: 'wow', emoji: '😮', label: 'Wow' },
+  { id: 'fire', emoji: '🔥', label: 'Fire' },
+];
+
+const googleBtnRef = ref(null);
+const imageInputRef = ref(null);
+const lightboxUrl = ref('');
+
+const posts = ref([]);
+const nextCursor = ref(null);
+const loadingFeed = ref(false);
+const loadingMore = ref(false);
+
+const posting = ref(false);
+const composerError = ref('');
+const composer = reactive({
+  postType: 'text',
+  text: '',
+  stylePreset: 'ocean',
+  imageFile: null,
+  imagePreviewUrl: '',
+});
+
+const openComments = reactive({});
+const commentsMap = reactive({});
+const commentsLoading = reactive({});
+const commentDrafts = reactive({});
+const commentSubmitting = reactive({});
+
+const ALLOWED_PRESET_SET = new Set(STYLE_PRESETS.map((p) => p.id));
+const resolveStyleClass = (preset) =>
+  ALLOWED_PRESET_SET.has(preset) ? `pg-style-${preset}` : 'pg-style-ocean';
+
+const canSubmitPost = computed(() => {
+  if (composer.postType === 'image') return Boolean(composer.imageFile);
+  return composer.text.trim().length > 0;
+});
+
+const switchMode = (modeId) => {
+  composer.postType = modeId;
+  composerError.value = '';
+};
+
+const triggerImagePicker = () => {
+  if (imageInputRef.value) {
+    imageInputRef.value.value = '';
+    imageInputRef.value.click();
+  }
+};
+
+const clearSelectedImage = () => {
+  if (composer.imagePreviewUrl) {
+    URL.revokeObjectURL(composer.imagePreviewUrl);
+  }
+  composer.imageFile = null;
+  composer.imagePreviewUrl = '';
+};
+
+const handleImageSelected = (event) => {
+  const file = event.target.files?.[0];
+  if (!file) return;
+  const allowedTypes = ['image/jpeg', 'image/png', 'image/webp', 'image/gif'];
+  if (!allowedTypes.includes(file.type)) {
+    toast.showToast('Format gambar harus JPG, PNG, WebP, atau GIF.');
+    return;
+  }
+  if (file.size > 5 * 1024 * 1024) {
+    toast.showToast('Ukuran gambar maksimal 5 MB.');
+    return;
+  }
+  clearSelectedImage();
+  composer.imageFile = file;
+  composer.imagePreviewUrl = URL.createObjectURL(file);
+};
+
+const authHeaders = () =>
+  auth.token ? { Authorization: `Bearer ${auth.token}` } : {};
+
+const loadPosts = async (reset = true) => {
+  if (reset) {
+    loadingFeed.value = true;
+  } else {
+    loadingMore.value = true;
+  }
+  try {
+    const params = new URLSearchParams({ limit: '15' });
+    if (!reset && nextCursor.value) {
+      params.set('cursor', String(nextCursor.value));
+    }
+    const res = await fetch(`${API_BASE}/v1/playground/posts?${params.toString()}`, {
+      headers: authHeaders(),
+    });
+    if (!res.ok) throw new Error(`HTTP ${res.status}`);
+    const data = await res.json();
+    if (reset) {
+      posts.value = data.items || [];
+    } else {
+      posts.value = [...posts.value, ...(data.items || [])];
+    }
+    nextCursor.value = data.next_cursor || null;
+  } catch {
+    toast.showToast('Gagal memuat feed Playground.');
+  } finally {
+    loadingFeed.value = false;
+    loadingMore.value = false;
+  }
+};
+
+const uploadSelectedImage = async () => {
+  const fd = new FormData();
+  fd.append('file', composer.imageFile);
+  const res = await fetch(`${API_BASE}/v1/playground/media/upload`, {
+    method: 'POST',
+    headers: authHeaders(),
+    body: fd,
+  });
+  const data = await res.json().catch(() => ({}));
+  if (!res.ok) {
+    throw new Error(data.error || `Gagal upload gambar (HTTP ${res.status})`);
+  }
+  return data.file_id;
+};
+
+const submitPost = async () => {
+  if (!auth.user || posting.value) return;
+  posting.value = true;
+  composerError.value = '';
+  try {
+    let mediaFileId = '';
+    if (composer.postType === 'image') {
+      mediaFileId = await uploadSelectedImage();
+    }
+    const res = await fetch(`${API_BASE}/v1/playground/posts`, {
+      method: 'POST',
+      headers: {
+        'Content-Type': 'application/json',
+        ...authHeaders(),
+      },
+      body: JSON.stringify({
+        post_type: composer.postType,
+        content_text: composer.text.trim(),
+        style_preset: composer.postType === 'styled_text' ? composer.stylePreset : '',
+        media_file_id: mediaFileId,
+      }),
+    });
+    const data = await res.json().catch(() => ({}));
+    if (!res.ok) {
+      throw new Error(data.error || `Gagal membuat postingan (HTTP ${res.status})`);
+    }
+    posts.value = [data, ...posts.value];
+    composer.text = '';
+    clearSelectedImage();
+    toast.showToast('Postingan berhasil diterbitkan!');
+  } catch (err) {
+    composerError.value = err.message || 'Gagal menerbitkan postingan.';
+  } finally {
+    posting.value = false;
+  }
+};
+
+const deletePost = async (post) => {
+  if (!window.confirm('Hapus postingan ini?')) return;
+  try {
+    const res = await fetch(`${API_BASE}/v1/playground/posts/${post.id}`, {
+      method: 'DELETE',
+      headers: authHeaders(),
+    });
+    if (!res.ok && res.status !== 204) {
+      const data = await res.json().catch(() => ({}));
+      throw new Error(data.error || `HTTP ${res.status}`);
+    }
+    posts.value = posts.value.filter((p) => p.id !== post.id);
+    toast.showToast('Postingan dihapus.');
+  } catch (err) {
+    toast.showToast(err.message || 'Gagal menghapus postingan.');
+  }
+};
+
+const reactToPost = async (post, reactionType) => {
+  if (!auth.user) {
+    toast.showToast('Masuk dengan akun Google terlebih dahulu untuk memberi reaction.');
+    document.getElementById('playground-auth')?.scrollIntoView({ behavior: 'smooth' });
+    return;
+  }
+  try {
+    const res = await fetch(`${API_BASE}/v1/playground/posts/${post.id}/react`, {
+      method: 'POST',
+      headers: {
+        'Content-Type': 'application/json',
+        ...authHeaders(),
+      },
+      body: JSON.stringify({ reaction_type: reactionType }),
+    });
+    const data = await res.json().catch(() => ({}));
+    if (!res.ok) throw new Error(data.error || `HTTP ${res.status}`);
+    post.viewer_reaction = data.viewer_reaction || null;
+    post.reactions_count = data.reactions_count ?? post.reactions_count;
+    post.reactions_breakdown = data.reactions_breakdown || post.reactions_breakdown;
+  } catch (err) {
+    toast.showToast(err.message || 'Gagal menyimpan reaction.');
+  }
+};
+
+const fetchComments = async (post) => {
+  commentsLoading[post.id] = true;
+  try {
+    const res = await fetch(`${API_BASE}/v1/playground/posts/${post.id}/comments`, {
+      headers: authHeaders(),
+    });
+    if (!res.ok) throw new Error(`HTTP ${res.status}`);
+    const data = await res.json();
+    commentsMap[post.id] = data.items || [];
+    post.comments_count = data.count ?? commentsMap[post.id].length;
+  } catch {
+    toast.showToast('Gagal memuat komentar.');
+  } finally {
+    commentsLoading[post.id] = false;
+  }
+};
+
+const toggleComments = async (post) => {
+  openComments[post.id] = !openComments[post.id];
+  if (openComments[post.id] && !commentsMap[post.id]) {
+    await fetchComments(post);
+  }
+};
+
+const submitComment = async (post) => {
+  const text = (commentDrafts[post.id] || '').trim();
+  if (!text || commentSubmitting[post.id]) return;
+  commentSubmitting[post.id] = true;
+  try {
+    const res = await fetch(`${API_BASE}/v1/playground/posts/${post.id}/comments`, {
+      method: 'POST',
+      headers: {
+        'Content-Type': 'application/json',
+        ...authHeaders(),
+      },
+      body: JSON.stringify({ content_text: text }),
+    });
+    const data = await res.json().catch(() => ({}));
+    if (!res.ok) throw new Error(data.error || `HTTP ${res.status}`);
+    if (!Array.isArray(commentsMap[post.id])) commentsMap[post.id] = [];
+    commentsMap[post.id].push(data);
+    post.comments_count = commentsMap[post.id].length;
+    commentDrafts[post.id] = '';
+  } catch (err) {
+    toast.showToast(err.message || 'Gagal mengirim komentar.');
+  } finally {
+    commentSubmitting[post.id] = false;
+  }
+};
+
+const deleteComment = async (post, cm) => {
+  if (!window.confirm('Hapus komentar ini?')) return;
+  try {
+    const res = await fetch(`${API_BASE}/v1/playground/comments/${cm.id}`, {
+      method: 'DELETE',
+      headers: authHeaders(),
+    });
+    if (!res.ok && res.status !== 204) throw new Error(`HTTP ${res.status}`);
+    commentsMap[post.id] = (commentsMap[post.id] || []).filter((c) => c.id !== cm.id);
+    post.comments_count = commentsMap[post.id].length;
+  } catch {
+    toast.showToast('Gagal menghapus komentar.');
+  }
+};
+
+const summarizeBreakdown = (bd = {}) =>
+  REACTIONS.filter((r) => (bd[r.id] || 0) > 0)
+    .map((r) => `${r.emoji} ${bd[r.id]}`)
+    .join(' ');
+
+const formatRelativeTime = (iso) => {
+  if (!iso) return '';
+  const d = new Date(iso);
+  if (Number.isNaN(d.getTime())) return iso;
+  const diffSec = Math.floor((Date.now() - d.getTime()) / 1000);
+  if (diffSec < 60) return 'Baru saja';
+  if (diffSec < 3600) return `${Math.floor(diffSec / 60)} menit lalu`;
+  if (diffSec < 86400) return `${Math.floor(diffSec / 3600)} jam lalu`;
+  return new Intl.DateTimeFormat('id-ID', {
+    dateStyle: 'medium',
+    timeStyle: 'short',
+  }).format(d);
+};
+
+const handleLogout = async () => {
+  await auth.logout();
+  await loadPosts(true);
+  toast.showToast('Anda telah keluar.');
+  await nextTick();
+  initGoogleButton();
+};
+
+const initGoogleButton = () => {
+  if (auth.user || !auth.googleClientId || !googleBtnRef.value) return;
+  const gsi = window.google?.accounts?.id;
+  if (!gsi) {
+    setTimeout(initGoogleButton, 350);
+    return;
+  }
+  gsi.initialize({
+    client_id: auth.googleClientId,
+    callback: async (response) => {
+      if (!response?.credential) return;
+      try {
+        await auth.signInWithGoogleCredential(response.credential);
+        toast.showToast('Berhasil masuk dengan akun Google!');
+        await loadPosts(true);
+      } catch (err) {
+        toast.showToast(err.message || 'Gagal login dengan Google.');
+      }
+    },
+  });
+  googleBtnRef.value.innerHTML = '';
+  gsi.renderButton(googleBtnRef.value, {
+    theme: 'filled_blue',
+    size: 'large',
+    text: 'signin_with',
+    shape: 'pill',
+  });
+};
+
+watch(
+  () => [auth.checking, auth.googleClientId, auth.user],
+  async () => {
+    if (!auth.checking && !auth.user && auth.googleClientId) {
+      await nextTick();
+      initGoogleButton();
+    }
+  }
+);
+
+onMounted(async () => {
+  await auth.fetchConfigAndSession();
+  await loadPosts(true);
+  await nextTick();
+  initGoogleButton();
+});
+</script>

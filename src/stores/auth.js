@@ -1,0 +1,103 @@
+import { defineStore } from 'pinia';
+import { ref } from 'vue';
+import { API_BASE } from './siteNav';
+
+const TOKEN_KEY = 'idebox_playground_token';
+
+export const useAuthStore = defineStore('auth', () => {
+  const user = ref(null);
+  const token = ref(typeof window !== 'undefined' ? window.localStorage.getItem(TOKEN_KEY) || '' : '');
+  const googleClientId = ref(import.meta.env.VITE_GOOGLE_CLIENT_ID || '');
+  const checking = ref(true);
+  const signingIn = ref(false);
+  const authError = ref('');
+
+  const setSession = (newToken, newUser) => {
+    token.value = newToken;
+    user.value = newUser;
+    if (typeof window !== 'undefined') {
+      if (newToken) {
+        window.localStorage.setItem(TOKEN_KEY, newToken);
+      } else {
+        window.localStorage.removeItem(TOKEN_KEY);
+      }
+    }
+  };
+
+  const fetchConfigAndSession = async () => {
+    checking.value = true;
+    try {
+      if (!googleClientId.value) {
+        const cfgRes = await fetch(`${API_BASE}/v1/auth/google/config`);
+        if (cfgRes.ok) {
+          const cfg = await cfgRes.json();
+          if (cfg?.client_id) {
+            googleClientId.value = cfg.client_id;
+          }
+        }
+      }
+
+      if (token.value) {
+        const meRes = await fetch(`${API_BASE}/v1/auth/google/me`, {
+          headers: { Authorization: `Bearer ${token.value}` },
+        });
+        if (meRes.ok) {
+          const meData = await meRes.json();
+          user.value = meData.user || null;
+        } else {
+          setSession('', null);
+        }
+      }
+    } catch {
+      // Keep current state silently
+    } finally {
+      checking.value = false;
+    }
+  };
+
+  const signInWithGoogleCredential = async (idToken) => {
+    signingIn.value = true;
+    authError.value = '';
+    try {
+      const res = await fetch(`${API_BASE}/v1/auth/google`, {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ id_token: idToken }),
+      });
+      const data = await res.json().catch(() => ({}));
+      if (!res.ok) {
+        throw new Error(data.error || `Gagal login Google (HTTP ${res.status})`);
+      }
+      setSession(data.token, data.user);
+      return data.user;
+    } catch (err) {
+      authError.value = err.message || 'Gagal verifikasi login Google.';
+      throw err;
+    } finally {
+      signingIn.value = false;
+    }
+  };
+
+  const logout = async () => {
+    const current = token.value;
+    setSession('', null);
+    if (current) {
+      fetch(`${API_BASE}/v1/auth/google/logout`, {
+        method: 'POST',
+        headers: { Authorization: `Bearer ${current}` },
+      }).catch(() => {});
+    }
+  };
+
+  return {
+    user,
+    token,
+    googleClientId,
+    checking,
+    signingIn,
+    authError,
+    fetchConfigAndSession,
+    signInWithGoogleCredential,
+    logout,
+  };
+});
