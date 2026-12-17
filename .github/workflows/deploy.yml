@@ -98,3 +98,4 @@ jobs:
             systemctl daemon-reload
             systemctl restart idebox-playground.service
             systemctl is-active idebox-playground.service
+            podman image prune -af
