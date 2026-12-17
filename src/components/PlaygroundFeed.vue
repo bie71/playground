@@ -133,14 +133,28 @@
               Berbagi status bergaya sosial media, foto tersimpan di Google Drive, reaction &amp; komentar.
             </p>
           </div>
-          <button
-            type="button"
-            class="btn btn-outline btn-sm self-start"
-            :disabled="loadingFeed"
-            @click="loadPosts(true)"
-          >
-            {{ loadingFeed ? 'Memuat...' : '↻ Segarkan Feed' }}
-          </button>
+          <div class="flex flex-wrap items-center gap-2 self-start">
+            <button
+              type="button"
+              class="btn btn-outline btn-sm"
+              :title="autoRefreshEnabled ? 'Auto-refresh tiap 20 detik aktif (klik untuk jeda)' : 'Auto-refresh dijeda (klik untuk aktifkan)'"
+              @click="toggleAutoRefresh"
+            >
+              <span
+                class="h-2 w-2 rounded-full"
+                :class="autoRefreshEnabled ? 'bg-emerald-400 animate-pulse' : 'bg-slate-500'"
+              ></span>
+              <span>{{ autoRefreshEnabled ? 'Auto 20d' : 'Auto Jeda' }}</span>
+            </button>
+            <button
+              type="button"
+              class="btn btn-outline btn-sm"
+              :disabled="loadingFeed"
+              @click="loadPosts(true)"
+            >
+              {{ loadingFeed ? 'Memuat...' : '↻ Segarkan Feed' }}
+            </button>
+          </div>
         </section>
 
         <!-- Composer (Only for Authenticated Google Users) -->
@@ -271,6 +285,17 @@
 
         <!-- Social Feed -->
         <section class="space-y-5">
+          <!-- New Posts Available Banner (when scrolled down or typing) -->
+          <div v-if="pendingNewPosts.length > 0" class="sticky top-20 z-20 flex justify-center">
+            <button
+              type="button"
+              class="btn btn-primary btn-sm rounded-full shadow-lg"
+              @click="applyPendingNewPosts"
+            >
+              ✨ {{ pendingNewPosts.length }} postingan baru — Tampilkan
+            </button>
+          </div>
+
           <div v-if="loadingFeed && posts.length === 0" class="pg-card p-8 text-center text-sm" style="color: var(--text-muted)">
             Memuat postingan Playground...
           </div>
@@ -592,9 +617,14 @@ const feedFilter = ref('all');
 let feedObserver = null;
 
 const posts = ref([]);
+const pendingNewPosts = ref([]);
 const nextCursor = ref(null);
 const loadingFeed = ref(false);
 const loadingMore = ref(false);
+const autoRefreshEnabled = ref(true);
+const AUTO_REFRESH_MS = 20000;
+let autoRefreshTimer = null;
+let bgRefreshing = false;
 
 const posting = ref(false);
 const composerError = ref('');
@@ -675,6 +705,7 @@ const loadPosts = async (reset = true) => {
   if (!reset && (loadingMore.value || loadingFeed.value || !nextCursor.value)) return;
   if (reset) {
     loadingFeed.value = true;
+    pendingNewPosts.value = [];
   } else {
     loadingMore.value = true;
   }
@@ -694,7 +725,9 @@ const loadPosts = async (reset = true) => {
     if (reset) {
       posts.value = data.items || [];
     } else {
-      posts.value = [...posts.value, ...(data.items || [])];
+      const existingIds = new Set(posts.value.map((p) => p.id));
+      const freshBatch = (data.items || []).filter((p) => !existingIds.has(p.id));
+      posts.value = [...posts.value, ...freshBatch];
     }
     nextCursor.value = data.next_cursor || null;
   } catch {
@@ -702,6 +735,131 @@ const loadPosts = async (reset = true) => {
   } finally {
     loadingFeed.value = false;
     loadingMore.value = false;
+  }
+};
+
+const isUserBusyInFeed = () => {
+  if (editingCommentId.value !== null || posting.value) return true;
+  const activeTag = document.activeElement?.tagName;
+  return activeTag === 'INPUT' || activeTag === 'TEXTAREA';
+};
+
+const applyPendingNewPosts = () => {
+  if (pendingNewPosts.value.length === 0) return;
+  const existingIds = new Set(posts.value.map((p) => p.id));
+  const toInsert = pendingNewPosts.value.filter((p) => !existingIds.has(p.id));
+  if (toInsert.length > 0) {
+    posts.value = [...toInsert, ...posts.value];
+  }
+  pendingNewPosts.value = [];
+  window.scrollTo({ top: 0, behavior: 'smooth' });
+};
+
+const refreshFeedBackground = async () => {
+  if (
+    !autoRefreshEnabled.value ||
+    bgRefreshing ||
+    loadingFeed.value ||
+    document.visibilityState !== 'visible'
+  ) {
+    return;
+  }
+  bgRefreshing = true;
+  try {
+    const params = new URLSearchParams({ limit: '10' });
+    if (feedFilter.value === 'mine' && auth.user?.id) {
+      params.set('user_id', String(auth.user.id));
+    }
+    const res = await fetch(`${API_BASE}/v1/playground/posts?${params.toString()}`, {
+      headers: authHeaders(),
+    });
+    if (!res.ok) return;
+    const data = await res.json();
+    const latest = data.items || [];
+
+    if (posts.value.length === 0) {
+      posts.value = latest;
+      nextCursor.value = data.next_cursor || null;
+      return;
+    }
+
+    const latestById = new Map(latest.map((p) => [p.id, p]));
+    const minLatestId = latest.length > 0 ? Math.min(...latest.map((p) => p.id)) : 0;
+
+    // Update counts & remove posts deleted from the top window
+    const updatedList = [];
+    for (const existing of posts.value) {
+      const fresh = latestById.get(existing.id);
+      if (fresh) {
+        const commentsChanged = existing.comments_count !== fresh.comments_count;
+        existing.reactions_count = fresh.reactions_count;
+        existing.reactions_breakdown = fresh.reactions_breakdown;
+        existing.viewer_reaction = fresh.viewer_reaction;
+        existing.comments_count = fresh.comments_count;
+        if (commentsChanged && openComments[existing.id] && editingCommentId.value === null) {
+          fetchComments(existing);
+        }
+        updatedList.push(existing);
+      } else if (existing.id < minLatestId || latest.length === 0) {
+        updatedList.push(existing);
+      }
+    }
+    posts.value = updatedList;
+
+    // Collect genuinely newer posts
+    const existingIds = new Set(posts.value.map((p) => p.id));
+    const maxKnownId = posts.value.reduce((m, p) => Math.max(m, p.id), 0);
+    const newer = latest.filter((p) => p.id > maxKnownId && !existingIds.has(p.id));
+
+    if (newer.length > 0) {
+      const nearTop = (window.scrollY || 0) < 140;
+      if (nearTop && !isUserBusyInFeed()) {
+        posts.value = [...newer, ...posts.value];
+        pendingNewPosts.value = [];
+      } else {
+        const pendingIds = new Set(pendingNewPosts.value.map((p) => p.id));
+        const mergedPending = [
+          ...newer.filter((p) => !pendingIds.has(p.id)),
+          ...pendingNewPosts.value,
+        ].sort((a, b) => b.id - a.id);
+        pendingNewPosts.value = mergedPending;
+      }
+    }
+  } catch {
+    // Silent background refresh failure
+  } finally {
+    bgRefreshing = false;
+  }
+};
+
+const startAutoRefresh = () => {
+  stopAutoRefresh();
+  if (!autoRefreshEnabled.value) return;
+  autoRefreshTimer = setInterval(refreshFeedBackground, AUTO_REFRESH_MS);
+};
+
+const stopAutoRefresh = () => {
+  if (autoRefreshTimer) {
+    clearInterval(autoRefreshTimer);
+    autoRefreshTimer = null;
+  }
+};
+
+const toggleAutoRefresh = () => {
+  autoRefreshEnabled.value = !autoRefreshEnabled.value;
+  if (autoRefreshEnabled.value) {
+    startAutoRefresh();
+    refreshFeedBackground();
+    toast.showToast('Auto-refresh feed aktif (setiap 20 detik).');
+  } else {
+    stopAutoRefresh();
+    toast.showToast('Auto-refresh feed dijeda.');
+  }
+};
+
+const handleVisibilityChange = () => {
+  if (document.visibilityState === 'visible' && autoRefreshEnabled.value) {
+    refreshFeedBackground();
   }
 };
 
@@ -996,10 +1154,14 @@ onMounted(async () => {
   await loadPosts(true);
   await nextTick();
   setupInfiniteScroll();
+  startAutoRefresh();
+  document.addEventListener('visibilitychange', handleVisibilityChange);
   initGoogleButton();
 });
 
 onUnmounted(() => {
+  stopAutoRefresh();
+  document.removeEventListener('visibilitychange', handleVisibilityChange);
   if (feedObserver) {
     feedObserver.disconnect();
     feedObserver = null;
