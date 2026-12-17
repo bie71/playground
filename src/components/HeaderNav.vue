@@ -17,8 +17,8 @@
             v-for="item in siteNav.visibleNavItems"
             :key="item.id"
             :class="{ 'nav-dropdown': item.children && item.children.length > 0 }"
-            @mouseenter="item.children?.length ? (openDropdownId = item.id) : null"
-            @mouseleave="item.children?.length && openDropdownId === item.id ? (openDropdownId = null) : null"
+            @mouseenter="item.children?.length ? openDropdown(item.id) : null"
+            @mouseleave="item.children?.length ? scheduleCloseDropdown(item.id) : null"
           >
             <template v-if="item.children && item.children.length > 0">
               <button
@@ -34,20 +34,27 @@
                   <polyline points="6 9 12 15 18 9" />
                 </svg>
               </button>
-              <ul v-show="openDropdownId === item.id" class="nav-dropdown-menu">
-                <li v-for="child in item.children" :key="child.id">
-                  <a
-                    :href="child.href"
-                    :target="isExternal(child.href) ? '_blank' : undefined"
-                    :rel="isExternal(child.href) ? 'noopener noreferrer' : undefined"
-                    class="nav-dropdown-link"
-                    :class="{ active: isPlaygroundLink(child.href) }"
-                    @click="openDropdownId = null"
-                  >
-                    {{ child.label }}
-                  </a>
-                </li>
-              </ul>
+              <Transition name="nav-drop">
+                <ul
+                  v-show="openDropdownId === item.id"
+                  class="nav-dropdown-menu"
+                  @mouseenter="openDropdown(item.id)"
+                  @mouseleave="scheduleCloseDropdown(item.id)"
+                >
+                  <li v-for="child in item.children" :key="child.id">
+                    <a
+                      :href="child.href"
+                      :target="isExternal(child.href) ? '_blank' : undefined"
+                      :rel="isExternal(child.href) ? 'noopener noreferrer' : undefined"
+                      class="nav-dropdown-link"
+                      :class="{ active: isPlaygroundLink(child.href) }"
+                      @click="closeDropdownNow"
+                    >
+                      {{ child.label }}
+                    </a>
+                  </li>
+                </ul>
+              </Transition>
             </template>
             <a
               v-else
@@ -161,6 +168,33 @@ const isScrolled = ref(false);
 const isMobileMenuOpen = ref(false);
 const openDropdownId = ref(null);
 const openMobileGroupId = ref('idebox');
+let closeDropdownTimer = null;
+
+const clearCloseDropdownTimer = () => {
+  if (closeDropdownTimer) {
+    clearTimeout(closeDropdownTimer);
+    closeDropdownTimer = null;
+  }
+};
+
+const openDropdown = (id) => {
+  clearCloseDropdownTimer();
+  openDropdownId.value = id;
+};
+
+const closeDropdownNow = () => {
+  clearCloseDropdownTimer();
+  openDropdownId.value = null;
+};
+
+const scheduleCloseDropdown = (id) => {
+  clearCloseDropdownTimer();
+  closeDropdownTimer = setTimeout(() => {
+    if (openDropdownId.value === id) {
+      openDropdownId.value = null;
+    }
+  }, 160);
+};
 
 const isExternal = (href = '') =>
   /^https?:\/\//i.test(href) && !href.startsWith(PORTFOLIO_ORIGIN) && !href.startsWith('https://playground.idebox.my.id');
@@ -170,6 +204,7 @@ const isGroupActive = (item) =>
   Array.isArray(item?.children) && item.children.some((c) => isPlaygroundLink(c.href));
 
 const toggleDropdown = (id) => {
+  clearCloseDropdownTimer();
   openDropdownId.value = openDropdownId.value === id ? null : id;
 };
 
@@ -195,6 +230,7 @@ onMounted(() => {
 });
 
 onUnmounted(() => {
+  clearCloseDropdownTimer();
   window.removeEventListener('scroll', handleScroll);
   document.removeEventListener('click', handleOutsideClick);
   document.removeEventListener('keydown', handleKeyDown);
