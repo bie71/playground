@@ -9,8 +9,8 @@ export const PORTFOLIO_ORIGIN = (
 const DEFAULT_BRAND = {
   name: 'Bie77',
   sub: 'dev',
-  status: 'Open for Work',
-  headerCtaText: 'Mari Diskusi',
+  status: 'Social Space',
+  headerCtaText: '',
   headerCtaTarget: 'contact',
   favicon: '',
   playgroundFavicon: '',

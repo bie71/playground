@@ -5,9 +5,9 @@
         <span class="logo-text">
           {{ siteNav.brand.name }}<template v-if="siteNav.brand.sub"><span class="accent-dot">.</span><span class="logo-sub">{{ siteNav.brand.sub }}</span></template>
         </span>
-        <span v-if="siteNav.brand.status" class="availability-badge">
+        <span class="availability-badge" title="Idebox Playground • Social Space">
           <span class="pulse-dot"></span>
-          <span class="status-label">{{ siteNav.brand.status }}</span>
+          <span class="status-label">Social Space</span>
         </span>
       </a>
 
@@ -88,18 +88,11 @@
           </svg>
         </button>
 
-        <a
-          v-if="siteNav.brand.headerCtaText"
-          :href="`${PORTFOLIO_ORIGIN}/#${(siteNav.brand.headerCtaTarget || 'contact').replace(/^#/, '')}`"
-          class="btn btn-outline btn-sm"
-        >
-          {{ siteNav.brand.headerCtaText }}
-        </a>
-
         <button
           type="button"
           class="menu-toggle-btn"
           :aria-expanded="isMobileMenuOpen ? 'true' : 'false'"
+          aria-controls="pg-mobile-nav"
           aria-label="Buka menu navigasi"
           @click="isMobileMenuOpen = !isMobileMenuOpen"
         >
@@ -110,7 +103,12 @@
       </div>
     </div>
 
-    <div class="mobile-nav-drawer" :class="{ open: isMobileMenuOpen }">
+    <div
+      id="pg-mobile-nav"
+      class="mobile-nav-drawer"
+      :class="{ open: isMobileMenuOpen }"
+      :aria-hidden="isMobileMenuOpen ? 'false' : 'true'"
+    >
       <ul class="mobile-nav-list">
         <li v-for="item in siteNav.visibleNavItems" :key="`mob-${item.id}`">
           <template v-if="item.children && item.children.length > 0">
@@ -225,7 +223,10 @@ const handleOutsideClick = (event) => {
 };
 
 const handleKeyDown = (event) => {
-  if (event.key === 'Escape') closeDropdownNow();
+  if (event.key === 'Escape') {
+    closeDropdownNow();
+    isMobileMenuOpen.value = false;
+  }
 };
 
 onMounted(() => {
