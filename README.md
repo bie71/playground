@@ -15,14 +15,15 @@ Aplikasi web sosial media ringan yang berjalan dengan **Bun + Vue 3 + Vite + Tai
    - Memuat konfigurasi brand, grup menu dropdown (`Idebox` → Tools, News, Docs, Playground), dan footer secara langsung dari `GET /v1/site/config`.
 
 2. **Public Read-Only + Wajib Login Akun Google:**
-   - Pengunjung tanpa login dapat membaca seluruh feed dan komentar secara publik (*read-only*).
-   - Membuat postingan, memberi reaction, serta menulis/mengedit/menghapus komentar mewajibkan login menggunakan **Google Sign-In** (`POST /v1/auth/google`).
-   - Info profil (foto profil, nama, email), filter **Semua Post / Post Saya**, dan tombol keluar diletakkan di **sidebar kiri** yang sticky di desktop.
+   - Pengunjung tanpa login dapat membaca postingan **Publik** dan komentarnya (*read-only*).
+   - Membuat postingan, memberi reaction, menulis/mengedit/menghapus komentar, serta mengelola pertemanan mutual mewajibkan login menggunakan **Google Sign-In** (`POST /v1/auth/google`).
+   - Info profil (foto profil, nama, email), filter feed (**Semua / Teman / Saya**), widget **Pertemanan Mutual** (daftar teman, permintaan masuk, cari user Google), dan tombol keluar diletakkan di **sidebar kiri** (sticky di desktop, tepat di bawah judul pada mobile).
 
-3. **Tiga Mode Postingan:**
+3. **Tiga Mode Postingan, Gaya Teks & Privasi:**
    - **Teks Biasa:** Status hingga 2.000 karakter.
-   - **Styled Text (ala Facebook):** Kartu status dengan latar gradien berwarna (maks 220 karakter) dan 6 preset tema tervalidasi (`ocean`, `sunset`, `emerald`, `violet`, `midnight`, `coral`).
-   - **Foto / Gambar (Google Drive):** Upload gambar JPG, PNG, WebP, atau GIF (maks 5 MB) melalui `idebox-api` (`POST /v1/playground/media/upload`) yang tersimpan langsung ke Google Drive dan tampil dengan lightbox preview. Saat post dihapus, file Google Drive ikut terhapus.
+   - **Styled Text (ala Facebook):** Kartu status dengan latar gradien berwarna (maks 220 karakter), 6 tema latar (`ocean`, `sunset`, `emerald`, `violet`, `midnight`, `coral`), **5 gaya font** (`classic`, `serif`, `mono`, `script`, `neon`), serta perataan teks (**Tengah / Kiri**).
+   - **Foto / Gambar (Google Drive):** Upload gambar JPG, PNG, WebP, atau GIF (maks 5 MB) melalui `idebox-api` (`POST /v1/playground/media/upload`) ke Google Drive dengan lightbox preview.
+   - **Kontrol Privasi (`Publik`, `Teman`, `Hanya Saya`):** Bisa dipilih saat membuat post maupun diubah belakangan oleh pemilik (`PATCH /v1/playground/posts/{id}`). Gambar berstatus `private` dilindungi **hak khusus** (tidak diberi izin publik Drive, dimuat via `fetch` terautentikasi `GET /v1/playground/media/{id}`).
 
 4. **Reaction & Komentar (Bisa Edit & Hapus):**
    - 5 pilihan reaction (`👍 Like`, `❤️ Love`, `😂 Haha`, `😮 Wow`, `🔥 Fire`) yang bisa di-toggle atau diganti.

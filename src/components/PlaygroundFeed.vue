@@ -79,22 +79,30 @@
             </div>
 
             <div class="space-y-2 pt-2" style="border-top: 1px solid var(--border-subtle)">
-              <div class="flex gap-2">
+              <div class="grid grid-cols-3 gap-1.5">
                 <button
                   type="button"
-                  class="btn btn-sm flex-1 justify-center"
+                  class="btn btn-sm justify-center px-2"
                   :class="feedFilter === 'all' ? 'btn-primary' : 'btn-outline'"
                   @click="setFeedFilter('all')"
                 >
-                  Semua Post
+                  Semua
                 </button>
                 <button
                   type="button"
-                  class="btn btn-sm flex-1 justify-center"
+                  class="btn btn-sm justify-center px-2"
+                  :class="feedFilter === 'friends' ? 'btn-primary' : 'btn-outline'"
+                  @click="setFeedFilter('friends')"
+                >
+                  Teman
+                </button>
+                <button
+                  type="button"
+                  class="btn btn-sm justify-center px-2"
                   :class="feedFilter === 'mine' ? 'btn-primary' : 'btn-outline'"
                   @click="setFeedFilter('mine')"
                 >
-                  Post Saya
+                  Saya
                 </button>
               </div>
               <button
@@ -143,14 +151,248 @@
           </div>
         </section>
 
+        <!-- Mutual Friends & Discovery Card (Only when Logged In) -->
+        <section v-if="auth.user" class="pg-card p-5">
+          <div class="mb-3 flex items-center justify-between gap-2">
+            <p class="text-xs font-semibold uppercase tracking-wider" style="color: var(--accent-cyan)">
+              Pertemanan Mutual
+            </p>
+            <button
+              type="button"
+              class="text-xs hover:underline"
+              style="color: var(--text-muted)"
+              :disabled="friendsLoading"
+              @click="loadFriends(true)"
+            >
+              {{ friendsLoading ? '...' : '↻' }}
+            </button>
+          </div>
+
+          <div class="mb-3 grid grid-cols-3 gap-1.5">
+            <button
+              type="button"
+              class="btn btn-sm justify-center px-2 text-xs"
+              :class="friendsTab === 'friends' ? 'btn-primary' : 'btn-outline'"
+              @click="friendsTab = 'friends'"
+            >
+              Teman ({{ friendsData.friends.length }})
+            </button>
+            <button
+              type="button"
+              class="btn btn-sm justify-center px-2 text-xs"
+              :class="friendsTab === 'requests' ? 'btn-primary' : 'btn-outline'"
+              @click="friendsTab = 'requests'"
+            >
+              Masuk
+              <span
+                v-if="friendsData.incomingRequests.length > 0"
+                class="ml-1 inline-flex h-4 min-w-[16px] items-center justify-center rounded-full bg-rose-500 px-1 text-[10px] font-bold text-white"
+              >
+                {{ friendsData.incomingRequests.length }}
+              </span>
+            </button>
+            <button
+              type="button"
+              class="btn btn-sm justify-center px-2 text-xs"
+              :class="friendsTab === 'discover' ? 'btn-primary' : 'btn-outline'"
+              @click="openDiscoverTab"
+            >
+              Cari
+            </button>
+          </div>
+
+          <!-- Friends List Tab -->
+          <div v-if="friendsTab === 'friends'" class="max-h-72 space-y-2.5 overflow-y-auto pr-1">
+            <p v-if="friendsData.friends.length === 0 && friendsData.outgoingRequests.length === 0" class="text-xs" style="color: var(--text-muted)">
+              Belum ada teman mutual. Cari pengguna di tab "Cari" untuk terhubung.
+            </p>
+            <div
+              v-for="fr in friendsData.friends"
+              :key="`fr-${fr.id}`"
+              class="flex items-center justify-between gap-2 rounded-xl p-2"
+              style="background: var(--bg-input); border: 1px solid var(--border-subtle)"
+            >
+              <div class="flex min-w-0 items-center gap-2">
+                <img
+                  v-if="fr.avatar_url"
+                  :src="fr.avatar_url"
+                  :alt="fr.name"
+                  class="h-8 w-8 shrink-0 rounded-full object-cover"
+                  referrerpolicy="no-referrer"
+                />
+                <div
+                  v-else
+                  class="flex h-8 w-8 shrink-0 items-center justify-center rounded-full text-xs font-bold"
+                  style="background: rgba(56, 189, 248, 0.16); color: var(--accent-cyan)"
+                >
+                  {{ (fr.name || '?').charAt(0).toUpperCase() }}
+                </div>
+                <span class="truncate text-xs font-semibold" :title="fr.name">{{ fr.name }}</span>
+              </div>
+              <button
+                type="button"
+                class="shrink-0 text-[11px] text-rose-400 hover:underline"
+                :disabled="friendBusyId === fr.id"
+                @click="removeFriend(fr, 'Hapus pertemanan ini?')"
+              >
+                Putus
+              </button>
+            </div>
+
+            <div v-if="friendsData.outgoingRequests.length > 0" class="pt-2" style="border-top: 1px solid var(--border-subtle)">
+              <p class="mb-1.5 text-[11px] font-semibold" style="color: var(--text-dim)">Permintaan Terkirim</p>
+              <div
+                v-for="out in friendsData.outgoingRequests"
+                :key="`out-${out.id}`"
+                class="mb-1.5 flex items-center justify-between gap-2 rounded-xl p-2"
+                style="background: var(--bg-input); border: 1px solid var(--border-subtle)"
+              >
+                <span class="truncate text-xs">{{ out.name }}</span>
+                <button
+                  type="button"
+                  class="shrink-0 text-[11px] text-amber-400 hover:underline"
+                  :disabled="friendBusyId === out.id"
+                  @click="removeFriend(out, 'Batalkan permintaan pertemanan?')"
+                >
+                  Batal
+                </button>
+              </div>
+            </div>
+          </div>
+
+          <!-- Incoming Requests Tab -->
+          <div v-else-if="friendsTab === 'requests'" class="max-h-72 space-y-2.5 overflow-y-auto pr-1">
+            <p v-if="friendsData.incomingRequests.length === 0" class="text-xs" style="color: var(--text-muted)">
+              Tidak ada permintaan pertemanan masuk.
+            </p>
+            <div
+              v-for="req in friendsData.incomingRequests"
+              :key="`in-${req.id}`"
+              class="rounded-xl p-2.5"
+              style="background: var(--bg-input); border: 1px solid var(--border-subtle)"
+            >
+              <div class="flex items-center gap-2">
+                <img
+                  v-if="req.avatar_url"
+                  :src="req.avatar_url"
+                  :alt="req.name"
+                  class="h-8 w-8 shrink-0 rounded-full object-cover"
+                  referrerpolicy="no-referrer"
+                />
+                <div
+                  v-else
+                  class="flex h-8 w-8 shrink-0 items-center justify-center rounded-full text-xs font-bold"
+                  style="background: rgba(56, 189, 248, 0.16); color: var(--accent-cyan)"
+                >
+                  {{ (req.name || '?').charAt(0).toUpperCase() }}
+                </div>
+                <span class="min-w-0 flex-1 truncate text-xs font-semibold">{{ req.name }}</span>
+              </div>
+              <div class="mt-2 flex gap-1.5">
+                <button
+                  type="button"
+                  class="btn btn-primary btn-sm flex-1 justify-center py-1 text-xs"
+                  :disabled="friendBusyId === req.id"
+                  @click="acceptFriendRequest(req)"
+                >
+                  Terima
+                </button>
+                <button
+                  type="button"
+                  class="btn btn-outline btn-sm flex-1 justify-center py-1 text-xs text-rose-400"
+                  :disabled="friendBusyId === req.id"
+                  @click="removeFriend(req)"
+                >
+                  Tolak
+                </button>
+              </div>
+            </div>
+          </div>
+
+          <!-- Discover Users Tab -->
+          <div v-else class="space-y-2.5">
+            <form class="flex gap-1.5" @submit.prevent="searchDiscoverUsers">
+              <input
+                v-model="discoverQuery"
+                type="text"
+                maxlength="60"
+                class="pg-input flex-1 py-1.5 text-xs"
+                placeholder="Cari nama pengguna..."
+              />
+              <button type="submit" class="btn btn-outline btn-sm px-2.5 text-xs" :disabled="discoverLoading">
+                Cari
+              </button>
+            </form>
+            <div class="max-h-64 space-y-2 overflow-y-auto pr-1">
+              <p v-if="discoverLoading" class="text-xs" style="color: var(--text-muted)">Mencari pengguna...</p>
+              <p v-else-if="discoverUsersList.length === 0" class="text-xs" style="color: var(--text-muted)">
+                Tidak ada pengguna lain ditemukan.
+              </p>
+              <div
+                v-for="u in discoverUsersList"
+                :key="`disc-${u.id}`"
+                class="flex items-center justify-between gap-2 rounded-xl p-2"
+                style="background: var(--bg-input); border: 1px solid var(--border-subtle)"
+              >
+                <div class="flex min-w-0 items-center gap-2">
+                  <img
+                    v-if="u.avatar_url"
+                    :src="u.avatar_url"
+                    :alt="u.name"
+                    class="h-8 w-8 shrink-0 rounded-full object-cover"
+                    referrerpolicy="no-referrer"
+                  />
+                  <div
+                    v-else
+                    class="flex h-8 w-8 shrink-0 items-center justify-center rounded-full text-xs font-bold"
+                    style="background: rgba(56, 189, 248, 0.16); color: var(--accent-cyan)"
+                  >
+                    {{ (u.name || '?').charAt(0).toUpperCase() }}
+                  </div>
+                  <span class="truncate text-xs font-semibold" :title="u.name">{{ u.name }}</span>
+                </div>
+                <button
+                  v-if="u.relationship === 'none'"
+                  type="button"
+                  class="btn btn-primary btn-sm shrink-0 px-2 py-1 text-[11px]"
+                  :disabled="friendBusyId === u.id"
+                  @click="sendFriendRequest(u)"
+                >
+                  + Teman
+                </button>
+                <button
+                  v-else-if="u.relationship === 'incoming_pending'"
+                  type="button"
+                  class="btn btn-primary btn-sm shrink-0 px-2 py-1 text-[11px]"
+                  :disabled="friendBusyId === u.id"
+                  @click="acceptFriendRequest(u)"
+                >
+                  Terima
+                </button>
+                <button
+                  v-else-if="u.relationship === 'outgoing_pending'"
+                  type="button"
+                  class="btn btn-outline btn-sm shrink-0 px-2 py-1 text-[11px] text-amber-400"
+                  :disabled="friendBusyId === u.id"
+                  @click="removeFriend(u)"
+                >
+                  Batal
+                </button>
+                <span v-else class="shrink-0 text-[11px] font-semibold" style="color: #6ee7b7">✓ Teman</span>
+              </div>
+            </div>
+          </div>
+        </section>
+
         <!-- Compact Info Card -->
         <section class="pg-card hidden p-5 lg:block">
           <p class="text-xs font-semibold uppercase tracking-wider" style="color: var(--accent-cyan)">
             Tentang Playground
           </p>
           <ul class="mt-3 space-y-2 text-xs leading-relaxed" style="color: var(--text-muted)">
-            <li>📝 Status teks &amp; kartu berwarna gaya sosial media</li>
-            <li>🖼️ Upload gambar tersimpan otomatis di Google Drive</li>
+            <li>📝 Status teks, gaya font &amp; kartu berwarna</li>
+            <li>🔒 Privasi Publik, Teman Mutual &amp; Hanya Saya</li>
+            <li>🖼️ Gambar private dilindungi hak akses khusus</li>
             <li>💬 Reaction &amp; komentar interaktif</li>
           </ul>
         </section>
@@ -191,35 +433,82 @@
 
           <!-- Mode 2: Facebook-style Styled Text -->
           <div v-else-if="composer.postType === 'styled_text'">
-            <div class="pg-styled-box mb-3" :class="`pg-style-${composer.stylePreset}`">
+            <div
+              class="pg-styled-box mb-3"
+              :class="[resolveStyleClass(composer.stylePreset), resolveAlignClass(composer.textAlign)]"
+            >
               <textarea
                 v-model="composer.text"
                 rows="3"
                 maxlength="220"
-                class="w-full resize-none bg-transparent text-center font-bold text-white placeholder-white/70 outline-none"
+                class="w-full resize-none bg-transparent text-white placeholder-white/70 outline-none"
+                :class="[
+                  resolveFontClass(composer.textStyle),
+                  composer.textAlign === 'left' ? 'text-left' : 'text-center',
+                ]"
                 placeholder="Tulis status singkat dengan latar berwarna..."
               ></textarea>
             </div>
 
-            <div class="flex flex-wrap items-center justify-between gap-3">
-              <div class="flex flex-wrap items-center gap-2">
-                <span class="text-xs font-semibold" style="color: var(--text-muted)">Tema Kartu:</span>
-                <button
-                  v-for="preset in STYLE_PRESETS"
-                  :key="preset.id"
-                  type="button"
-                  :title="preset.label"
-                  class="h-7 w-7 rounded-full transition-transform"
-                  :class="[
-                    `pg-style-${preset.id}`,
-                    composer.stylePreset === preset.id ? 'scale-110 ring-2 ring-white' : 'opacity-75 hover:opacity-100',
-                  ]"
-                  @click="composer.stylePreset = preset.id"
-                ></button>
+            <div class="space-y-3">
+              <div class="flex flex-wrap items-center justify-between gap-3">
+                <div class="flex flex-wrap items-center gap-2">
+                  <span class="text-xs font-semibold" style="color: var(--text-muted)">Tema Kartu:</span>
+                  <button
+                    v-for="preset in STYLE_PRESETS"
+                    :key="preset.id"
+                    type="button"
+                    :title="preset.label"
+                    class="h-7 w-7 rounded-full transition-transform"
+                    :class="[
+                      `pg-style-${preset.id}`,
+                      composer.stylePreset === preset.id ? 'scale-110 ring-2 ring-white' : 'opacity-75 hover:opacity-100',
+                    ]"
+                    @click="composer.stylePreset = preset.id"
+                  ></button>
+                </div>
+                <span class="text-xs" style="color: var(--text-dim)">
+                  {{ composer.text.length }} / 220
+                </span>
               </div>
-              <span class="text-xs" style="color: var(--text-dim)">
-                {{ composer.text.length }} / 220
-              </span>
+
+              <div class="flex flex-wrap items-center justify-between gap-3">
+                <div class="flex flex-wrap items-center gap-1.5">
+                  <span class="mr-1 text-xs font-semibold" style="color: var(--text-muted)">Gaya Teks:</span>
+                  <button
+                    v-for="ts in TEXT_STYLES"
+                    :key="ts.id"
+                    type="button"
+                    class="rounded-lg px-2.5 py-1 text-xs transition"
+                    :style="
+                      composer.textStyle === ts.id
+                        ? 'background: rgba(56, 189, 248, 0.2); border: 1px solid rgba(56, 189, 248, 0.6); color: var(--accent-cyan); font-weight: 700;'
+                        : 'background: var(--bg-input); border: 1px solid var(--border-subtle); color: var(--text-muted);'
+                    "
+                    @click="composer.textStyle = ts.id"
+                  >
+                    {{ ts.label }}
+                  </button>
+                </div>
+
+                <div class="flex items-center gap-1.5">
+                  <span class="mr-1 text-xs font-semibold" style="color: var(--text-muted)">Rata:</span>
+                  <button
+                    v-for="al in TEXT_ALIGNS"
+                    :key="al.id"
+                    type="button"
+                    class="rounded-lg px-2.5 py-1 text-xs transition"
+                    :style="
+                      composer.textAlign === al.id
+                        ? 'background: rgba(56, 189, 248, 0.2); border: 1px solid rgba(56, 189, 248, 0.6); color: var(--accent-cyan); font-weight: 700;'
+                        : 'background: var(--bg-input); border: 1px solid var(--border-subtle); color: var(--text-muted);'
+                    "
+                    @click="composer.textAlign = al.id"
+                  >
+                    {{ al.icon }} {{ al.label }}
+                  </button>
+                </div>
+              </div>
             </div>
           </div>
 
@@ -273,7 +562,26 @@
 
           <p v-if="composerError" class="mt-3 text-xs text-rose-400">{{ composerError }}</p>
 
-          <div class="mt-4 flex items-center justify-end">
+          <div class="mt-4 flex flex-wrap items-center justify-between gap-3 pt-3" style="border-top: 1px solid var(--border-subtle)">
+            <div class="flex flex-wrap items-center gap-1.5">
+              <span class="mr-1 text-xs font-semibold" style="color: var(--text-muted)">Privasi:</span>
+              <button
+                v-for="vis in VISIBILITY_OPTIONS"
+                :key="vis.id"
+                type="button"
+                :title="vis.desc"
+                class="rounded-full px-2.5 py-1 text-xs font-medium transition"
+                :style="
+                  composer.visibility === vis.id
+                    ? 'background: rgba(56, 189, 248, 0.2); border: 1px solid rgba(56, 189, 248, 0.55); color: var(--accent-cyan); font-weight: 700;'
+                    : 'background: var(--bg-input); border: 1px solid var(--border-subtle); color: var(--text-muted);'
+                "
+                @click="composer.visibility = vis.id"
+              >
+                {{ vis.icon }} {{ vis.label }}
+              </button>
+            </div>
+
             <button
               type="button"
               class="btn btn-primary"
@@ -283,6 +591,9 @@
               {{ posting ? 'Mengirim...' : 'Posting Sekarang' }}
             </button>
           </div>
+          <p v-if="composer.postType === 'image' && composer.visibility === 'private'" class="mt-2 text-[11px]" style="color: var(--accent-cyan)">
+            🔒 Mode Hanya Saya aktif: gambar tidak dibuat publik di Drive dan hanya bisa diakses melalui sesi terautentikasi Anda (serta moderasi admin).
+          </p>
         </section>
 
         <!-- Social Feed -->
@@ -306,7 +617,9 @@
             {{
               feedFilter === 'mine'
                 ? 'Anda belum memiliki postingan di Playground.'
-                : 'Belum ada postingan. Jadilah yang pertama berbagi di Playground!'
+                : feedFilter === 'friends'
+                  ? 'Belum ada postingan dari Anda maupun teman mutual Anda.'
+                  : 'Belum ada postingan. Jadilah yang pertama berbagi di Playground!'
             }}
           </div>
 
@@ -331,22 +644,54 @@
                 </div>
                 <div>
                   <p class="font-bold leading-tight">{{ post.author?.name }}</p>
-                  <p class="text-xs" style="color: var(--text-dim)">{{ formatRelativeTime(post.created_at) }}</p>
+                  <p class="flex flex-wrap items-center gap-1.5 text-xs" style="color: var(--text-dim)">
+                    <span>{{ formatRelativeTime(post.created_at) }}</span>
+                    <span>·</span>
+                    <span
+                      class="inline-flex items-center gap-1 rounded-full px-2 py-0.5 text-[11px] font-medium"
+                      style="background: var(--bg-input); border: 1px solid var(--border-subtle); color: var(--text-muted)"
+                    >
+                      {{ formatVisibilityLabel(post.visibility) }}
+                    </span>
+                  </p>
                 </div>
               </div>
 
-              <button
-                v-if="post.can_delete"
-                type="button"
-                class="btn btn-outline btn-sm text-xs text-rose-400"
-                @click="deletePost(post)"
-              >
-                Hapus
-              </button>
+              <div v-if="post.can_edit || post.can_delete" class="flex flex-wrap items-center gap-1.5">
+                <select
+                  v-if="post.can_edit"
+                  :value="post.visibility || 'public'"
+                  class="pg-input py-1 pl-2 pr-6 text-xs"
+                  style="width: auto"
+                  :disabled="updatingVisibilityId === post.id"
+                  title="Ubah privasi postingan"
+                  @change="changePostVisibility(post, $event.target.value)"
+                >
+                  <option v-for="vis in VISIBILITY_OPTIONS" :key="vis.id" :value="vis.id">
+                    {{ vis.icon }} {{ vis.label }}
+                  </option>
+                </select>
+                <button
+                  v-if="post.can_delete"
+                  type="button"
+                  class="btn btn-outline btn-sm text-xs text-rose-400"
+                  @click="deletePost(post)"
+                >
+                  Hapus
+                </button>
+              </div>
             </div>
 
             <!-- Post Body (Plain-text escaped by Vue, never v-html) -->
-            <div v-if="post.post_type === 'styled_text'" class="pg-styled-box my-3" :class="resolveStyleClass(post.style_preset)">
+            <div
+              v-if="post.post_type === 'styled_text'"
+              class="pg-styled-box my-3"
+              :class="[
+                resolveStyleClass(post.style_preset),
+                resolveFontClass(post.text_style),
+                resolveAlignClass(post.text_align),
+              ]"
+            >
               {{ post.content_text }}
             </div>
 
@@ -356,12 +701,16 @@
               </p>
               <div v-if="post.media_url" class="mt-3 overflow-hidden rounded-xl" style="border: 1px solid var(--border-subtle)">
                 <img
-                  :src="post.media_url"
+                  v-if="resolvePostImageSrc(post)"
+                  :src="resolvePostImageSrc(post)"
                   alt="Foto Playground"
                   class="max-h-[480px] w-full cursor-zoom-in object-cover"
                   loading="lazy"
-                  @click="lightboxUrl = post.media_url"
+                  @click="lightboxUrl = resolvePostImageSrc(post)"
                 />
+                <div v-else class="flex h-44 items-center justify-center text-xs" style="color: var(--text-muted)">
+                  🔒 Memuat gambar private...
+                </div>
               </div>
             </template>
 
@@ -603,6 +952,25 @@ const STYLE_PRESETS = [
   { id: 'coral', label: 'Coral Rose' },
 ];
 
+const TEXT_STYLES = [
+  { id: 'classic', label: 'Modern' },
+  { id: 'serif', label: 'Klasik' },
+  { id: 'mono', label: 'Kode' },
+  { id: 'script', label: 'Tulisan Tangan' },
+  { id: 'neon', label: 'Neon' },
+];
+
+const TEXT_ALIGNS = [
+  { id: 'center', label: 'Tengah', icon: '↔' },
+  { id: 'left', label: 'Kiri', icon: '⇤' },
+];
+
+const VISIBILITY_OPTIONS = [
+  { id: 'public', icon: '🌐', label: 'Publik', desc: 'Semua pengunjung dapat melihat' },
+  { id: 'friends', icon: '👥', label: 'Teman', desc: 'Hanya Anda & teman mutual' },
+  { id: 'private', icon: '🔒', label: 'Hanya Saya', desc: 'Khusus diri sendiri (gambar diproteksi)' },
+];
+
 const REACTIONS = [
   { id: 'like', emoji: '👍', label: 'Like' },
   { id: 'love', emoji: '❤️', label: 'Love' },
@@ -630,13 +998,32 @@ let bgRefreshing = false;
 
 const posting = ref(false);
 const composerError = ref('');
+const updatingVisibilityId = ref(null);
 const composer = reactive({
   postType: 'text',
   text: '',
   stylePreset: 'ocean',
+  textStyle: 'classic',
+  textAlign: 'center',
+  visibility: 'public',
   imageFile: null,
   imagePreviewUrl: '',
 });
+
+const privateMediaUrls = reactive({});
+const privateMediaLoading = reactive({});
+
+const friendsTab = ref('friends');
+const friendsLoading = ref(false);
+const friendBusyId = ref(null);
+const friendsData = reactive({
+  friends: [],
+  incomingRequests: [],
+  outgoingRequests: [],
+});
+const discoverQuery = ref('');
+const discoverLoading = ref(false);
+const discoverUsersList = ref([]);
 
 const openComments = reactive({});
 const commentsMap = reactive({});
@@ -649,8 +1036,60 @@ const editingCommentText = ref('');
 const editingCommentSaving = ref(false);
 
 const ALLOWED_PRESET_SET = new Set(STYLE_PRESETS.map((p) => p.id));
+const ALLOWED_FONT_SET = new Set(TEXT_STYLES.map((t) => t.id));
+const ALLOWED_ALIGN_SET = new Set(TEXT_ALIGNS.map((a) => a.id));
+
 const resolveStyleClass = (preset) =>
   ALLOWED_PRESET_SET.has(preset) ? `pg-style-${preset}` : 'pg-style-ocean';
+const resolveFontClass = (style) =>
+  ALLOWED_FONT_SET.has(style) ? `pg-font-${style}` : 'pg-font-classic';
+const resolveAlignClass = (align) =>
+  ALLOWED_ALIGN_SET.has(align) ? `pg-align-${align}` : 'pg-align-center';
+
+const formatVisibilityLabel = (visibility) => {
+  const found = VISIBILITY_OPTIONS.find((v) => v.id === visibility);
+  return found ? `${found.icon} ${found.label}` : '🌐 Publik';
+};
+
+const isPrivateMediaUrl = (url) => Boolean(url && url.includes('/v1/playground/media/'));
+
+const resolvePostImageSrc = (post) => {
+  if (!post?.media_url) return '';
+  if (isPrivateMediaUrl(post.media_url)) {
+    return privateMediaUrls[post.media_file_id] || '';
+  }
+  return post.media_url;
+};
+
+const clearPrivateMediaCache = () => {
+  Object.keys(privateMediaUrls).forEach((fid) => {
+    URL.revokeObjectURL(privateMediaUrls[fid]);
+    delete privateMediaUrls[fid];
+  });
+  Object.keys(privateMediaLoading).forEach((fid) => {
+    delete privateMediaLoading[fid];
+  });
+};
+
+const ensurePrivateMediaForPosts = async (postList) => {
+  if (!auth.token || !Array.isArray(postList)) return;
+  for (const post of postList) {
+    if (!post?.media_url || !post.media_file_id || !isPrivateMediaUrl(post.media_url)) continue;
+    const fid = post.media_file_id;
+    if (privateMediaUrls[fid] || privateMediaLoading[fid]) continue;
+    privateMediaLoading[fid] = true;
+    fetch(post.media_url, { headers: authHeaders() })
+      .then(async (res) => {
+        if (!res.ok) throw new Error(`HTTP ${res.status}`);
+        const blob = await res.blob();
+        privateMediaUrls[fid] = URL.createObjectURL(blob);
+      })
+      .catch(() => {})
+      .finally(() => {
+        privateMediaLoading[fid] = false;
+      });
+  }
+};
 
 const canSubmitPost = computed(() => {
   if (composer.postType === 'image') return Boolean(composer.imageFile);
@@ -712,10 +1151,7 @@ const loadPosts = async (reset = true) => {
     loadingMore.value = true;
   }
   try {
-    const params = new URLSearchParams({ limit: '10' });
-    if (feedFilter.value === 'mine' && auth.user?.id) {
-      params.set('user_id', String(auth.user.id));
-    }
+    const params = new URLSearchParams({ limit: '10', filter: feedFilter.value });
     if (!reset && nextCursor.value) {
       params.set('cursor', String(nextCursor.value));
     }
@@ -732,6 +1168,7 @@ const loadPosts = async (reset = true) => {
       posts.value = [...posts.value, ...freshBatch];
     }
     nextCursor.value = data.next_cursor || null;
+    ensurePrivateMediaForPosts(posts.value);
   } catch {
     toast.showToast('Gagal memuat feed Playground.');
   } finally {
@@ -768,10 +1205,7 @@ const refreshFeedBackground = async () => {
   }
   bgRefreshing = true;
   try {
-    const params = new URLSearchParams({ limit: '10' });
-    if (feedFilter.value === 'mine' && auth.user?.id) {
-      params.set('user_id', String(auth.user.id));
-    }
+    const params = new URLSearchParams({ limit: '10', filter: feedFilter.value });
     const res = await fetch(`${API_BASE}/v1/playground/posts?${params.toString()}`, {
       headers: authHeaders(),
     });
@@ -782,6 +1216,7 @@ const refreshFeedBackground = async () => {
     if (posts.value.length === 0) {
       posts.value = latest;
       nextCursor.value = data.next_cursor || null;
+      ensurePrivateMediaForPosts(posts.value);
       return;
     }
 
@@ -798,6 +1233,8 @@ const refreshFeedBackground = async () => {
         existing.reactions_breakdown = fresh.reactions_breakdown;
         existing.viewer_reaction = fresh.viewer_reaction;
         existing.comments_count = fresh.comments_count;
+        existing.visibility = fresh.visibility;
+        existing.media_url = fresh.media_url;
         if (commentsChanged && openComments[existing.id] && editingCommentId.value === null) {
           fetchComments(existing);
         }
@@ -827,6 +1264,7 @@ const refreshFeedBackground = async () => {
         pendingNewPosts.value = mergedPending;
       }
     }
+    ensurePrivateMediaForPosts(posts.value);
   } catch {
     // Silent background refresh failure
   } finally {
@@ -867,6 +1305,7 @@ const handleVisibilityChange = () => {
 
 const uploadSelectedImage = async () => {
   const fd = new FormData();
+  fd.append('visibility', composer.visibility);
   fd.append('file', composer.imageFile);
   const res = await fetch(`${API_BASE}/v1/playground/media/upload`, {
     method: 'POST',
@@ -899,6 +1338,9 @@ const submitPost = async () => {
         post_type: composer.postType,
         content_text: composer.text.trim(),
         style_preset: composer.postType === 'styled_text' ? composer.stylePreset : '',
+        text_style: composer.postType === 'styled_text' ? composer.textStyle : 'classic',
+        text_align: composer.postType === 'styled_text' ? composer.textAlign : 'center',
+        visibility: composer.visibility,
         media_file_id: mediaFileId,
       }),
     });
@@ -907,6 +1349,7 @@ const submitPost = async () => {
       throw new Error(data.error || `Gagal membuat postingan (HTTP ${res.status})`);
     }
     posts.value = [data, ...posts.value];
+    ensurePrivateMediaForPosts([data]);
     composer.text = '';
     clearSelectedImage();
     toast.showToast('Postingan berhasil diterbitkan!');
@@ -914,6 +1357,33 @@ const submitPost = async () => {
     composerError.value = err.message || 'Gagal menerbitkan postingan.';
   } finally {
     posting.value = false;
+  }
+};
+
+const changePostVisibility = async (post, newVisibility) => {
+  if (!auth.user || post.visibility === newVisibility || updatingVisibilityId.value === post.id) return;
+  updatingVisibilityId.value = post.id;
+  try {
+    const res = await fetch(`${API_BASE}/v1/playground/posts/${post.id}`, {
+      method: 'PATCH',
+      headers: {
+        'Content-Type': 'application/json',
+        ...authHeaders(),
+      },
+      body: JSON.stringify({ visibility: newVisibility }),
+    });
+    const data = await res.json().catch(() => ({}));
+    if (!res.ok) throw new Error(data.error || `HTTP ${res.status}`);
+    post.visibility = data.visibility || newVisibility;
+    if ('media_url' in data) {
+      post.media_url = data.media_url;
+    }
+    ensurePrivateMediaForPosts([post]);
+    toast.showToast(`Privasi diubah menjadi ${formatVisibilityLabel(post.visibility)}.`);
+  } catch (err) {
+    toast.showToast(err.message || 'Gagal mengubah privasi postingan.');
+  } finally {
+    updatingVisibilityId.value = null;
   }
 };
 
@@ -1081,9 +1551,140 @@ const formatRelativeTime = (iso) => {
   }).format(d);
 };
 
+const loadFriends = async (silent = false) => {
+  if (!auth.user || !auth.token) {
+    friendsData.friends = [];
+    friendsData.incomingRequests = [];
+    friendsData.outgoingRequests = [];
+    return;
+  }
+  friendsLoading.value = true;
+  try {
+    const res = await fetch(`${API_BASE}/v1/playground/friends`, {
+      headers: authHeaders(),
+    });
+    if (!res.ok) throw new Error(`HTTP ${res.status}`);
+    const data = await res.json();
+    friendsData.friends = data.friends || [];
+    friendsData.incomingRequests = data.incoming_requests || [];
+    friendsData.outgoingRequests = data.outgoing_requests || [];
+  } catch {
+    if (!silent) toast.showToast('Gagal memuat daftar teman.');
+  } finally {
+    friendsLoading.value = false;
+  }
+};
+
+const searchDiscoverUsers = async () => {
+  if (!auth.user || !auth.token) return;
+  discoverLoading.value = true;
+  try {
+    const params = new URLSearchParams({ limit: '25' });
+    if (discoverQuery.value.trim()) {
+      params.set('q', discoverQuery.value.trim());
+    }
+    const res = await fetch(`${API_BASE}/v1/playground/friends/discover?${params.toString()}`, {
+      headers: authHeaders(),
+    });
+    if (!res.ok) throw new Error(`HTTP ${res.status}`);
+    const data = await res.json();
+    discoverUsersList.value = data.items || [];
+  } catch {
+    toast.showToast('Gagal mencari pengguna.');
+  } finally {
+    discoverLoading.value = false;
+  }
+};
+
+const openDiscoverTab = () => {
+  friendsTab.value = 'discover';
+  if (discoverUsersList.value.length === 0) {
+    searchDiscoverUsers();
+  }
+};
+
+const sendFriendRequest = async (targetUser) => {
+  if (!auth.user || friendBusyId.value) return;
+  friendBusyId.value = targetUser.id;
+  try {
+    const res = await fetch(`${API_BASE}/v1/playground/friends/request`, {
+      method: 'POST',
+      headers: {
+        'Content-Type': 'application/json',
+        ...authHeaders(),
+      },
+      body: JSON.stringify({ user_id: targetUser.id }),
+    });
+    const data = await res.json().catch(() => ({}));
+    if (!res.ok) throw new Error(data.error || `HTTP ${res.status}`);
+    toast.showToast(
+      data.status === 'accepted'
+        ? `Sekarang berteman mutual dengan ${targetUser.name}!`
+        : `Permintaan teman dikirim ke ${targetUser.name}.`
+    );
+    await loadFriends(true);
+    await searchDiscoverUsers();
+    if (data.status === 'accepted') await loadPosts(true);
+  } catch (err) {
+    toast.showToast(err.message || 'Gagal mengirim permintaan teman.');
+  } finally {
+    friendBusyId.value = null;
+  }
+};
+
+const acceptFriendRequest = async (targetUser) => {
+  if (!auth.user || friendBusyId.value) return;
+  friendBusyId.value = targetUser.id;
+  try {
+    const res = await fetch(`${API_BASE}/v1/playground/friends/${targetUser.id}/accept`, {
+      method: 'POST',
+      headers: authHeaders(),
+    });
+    const data = await res.json().catch(() => ({}));
+    if (!res.ok) throw new Error(data.error || `HTTP ${res.status}`);
+    toast.showToast(`Sekarang berteman mutual dengan ${targetUser.name}!`);
+    await loadFriends(true);
+    if (friendsTab.value === 'discover') await searchDiscoverUsers();
+    await loadPosts(true);
+  } catch (err) {
+    toast.showToast(err.message || 'Gagal menerima permintaan teman.');
+  } finally {
+    friendBusyId.value = null;
+  }
+};
+
+const removeFriend = async (targetUser, confirmMsg = '') => {
+  if (!auth.user || friendBusyId.value) return;
+  if (confirmMsg && !window.confirm(confirmMsg)) return;
+  friendBusyId.value = targetUser.id;
+  try {
+    const res = await fetch(`${API_BASE}/v1/playground/friends/${targetUser.id}`, {
+      method: 'DELETE',
+      headers: authHeaders(),
+    });
+    if (!res.ok && res.status !== 204) {
+      const data = await res.json().catch(() => ({}));
+      throw new Error(data.error || `HTTP ${res.status}`);
+    }
+    toast.showToast('Relasi pertemanan diperbarui.');
+    await loadFriends(true);
+    if (friendsTab.value === 'discover') await searchDiscoverUsers();
+    await loadPosts(true);
+  } catch (err) {
+    toast.showToast(err.message || 'Gagal memperbarui pertemanan.');
+  } finally {
+    friendBusyId.value = null;
+  }
+};
+
 const handleLogout = async () => {
   await auth.logout();
+  clearPrivateMediaCache();
   feedFilter.value = 'all';
+  friendsData.friends = [];
+  friendsData.incomingRequests = [];
+  friendsData.outgoingRequests = [];
+  discoverUsersList.value = [];
   await loadPosts(true);
   toast.showToast('Anda telah keluar.');
   await nextTick();
@@ -1104,7 +1705,7 @@ const initGoogleButton = () => {
       try {
         await auth.signInWithGoogleCredential(response.credential);
         toast.showToast('Berhasil masuk dengan akun Google!');
-        await loadPosts(true);
+        await Promise.all([loadPosts(true), loadFriends(true)]);
       } catch (err) {
         toast.showToast(err.message || 'Gagal login dengan Google.');
       }
@@ -1154,6 +1755,9 @@ watch(loadMoreSentinelRef, () => {
 onMounted(async () => {
   await auth.fetchConfigAndSession();
   await loadPosts(true);
+  if (auth.user) {
+    await loadFriends(true);
+  }
   await nextTick();
   setupInfiniteScroll();
   startAutoRefresh();
@@ -1163,6 +1767,7 @@ onMounted(async () => {
 
 onUnmounted(() => {
   stopAutoRefresh();
+  clearPrivateMediaCache();
   document.removeEventListener('visibilitychange', handleVisibilityChange);
   if (feedObserver) {
     feedObserver.disconnect();
