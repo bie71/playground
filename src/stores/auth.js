@@ -89,6 +89,54 @@ export const useAuthStore = defineStore('auth', () => {
     }
   };
 
+  const updateProfileName = async (name) => {
+    if (!token.value) throw new Error('Sesi tidak valid.');
+    const res = await fetch(`${API_BASE}/v1/playground/profile`, {
+      method: 'PATCH',
+      headers: {
+        'Content-Type': 'application/json',
+        Authorization: `Bearer ${token.value}`,
+      },
+      body: JSON.stringify({ name }),
+    });
+    const data = await res.json().catch(() => ({}));
+    if (!res.ok) {
+      throw new Error(data.error || `Gagal memperbarui nama (HTTP ${res.status})`);
+    }
+    if (data.user) user.value = data.user;
+    return data.user;
+  };
+
+  const uploadProfileAvatar = async (file) => {
+    if (!token.value) throw new Error('Sesi tidak valid.');
+    const fd = new FormData();
+    fd.append('file', file);
+    const res = await fetch(`${API_BASE}/v1/playground/profile/avatar`, {
+      method: 'POST',
+      headers: { Authorization: `Bearer ${token.value}` },
+      body: fd,
+    });
+    const data = await res.json().catch(() => ({}));
+    if (!res.ok) {
+      throw new Error(data.error || `Gagal mengunggah foto profil (HTTP ${res.status})`);
+    }
+    if (data.user) user.value = data.user;
+    return data.user;
+  };
+
+  const closeAccount = async () => {
+    if (!token.value) throw new Error('Sesi tidak valid.');
+    const res = await fetch(`${API_BASE}/v1/playground/account`, {
+      method: 'DELETE',
+      headers: { Authorization: `Bearer ${token.value}` },
+    });
+    if (!res.ok && res.status !== 204) {
+      const data = await res.json().catch(() => ({}));
+      throw new Error(data.error || `Gagal menutup akun (HTTP ${res.status})`);
+    }
+    setSession('', null);
+  };
+
   return {
     user,
     token,
@@ -98,6 +146,9 @@ export const useAuthStore = defineStore('auth', () => {
     authError,
     fetchConfigAndSession,
     signInWithGoogleCredential,
+    updateProfileName,
+    uploadProfileAvatar,
+    closeAccount,
     logout,
   };
 });

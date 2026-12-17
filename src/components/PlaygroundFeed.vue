@@ -105,13 +105,22 @@
                   Saya
                 </button>
               </div>
-              <button
-                type="button"
-                class="btn btn-outline btn-sm w-full justify-center text-rose-400"
-                @click="handleLogout"
-              >
-                Keluar Akun
-              </button>
+              <div class="grid grid-cols-2 gap-2">
+                <button
+                  type="button"
+                  class="btn btn-outline btn-sm justify-center px-2"
+                  @click="openSettingsModal"
+                >
+                  ⚙️ Pengaturan
+                </button>
+                <button
+                  type="button"
+                  class="btn btn-outline btn-sm justify-center px-2 text-rose-400"
+                  @click="handleLogout"
+                >
+                  Keluar Akun
+                </button>
+              </div>
             </div>
           </div>
 
@@ -925,6 +934,161 @@
       </button>
       <img :src="lightboxUrl" alt="Preview penuh" class="max-h-[90vh] max-w-full rounded-xl object-contain" />
     </div>
+
+    <!-- Account Settings & Close Account Modal -->
+    <div
+      v-if="showSettingsModal && auth.user"
+      class="fixed inset-0 z-[100] flex items-center justify-center overflow-y-auto bg-black/75 p-4"
+      @click.self="closeSettingsModal"
+    >
+      <div class="pg-card w-full max-w-lg space-y-5 p-6">
+        <div class="flex items-center justify-between gap-3">
+          <div>
+            <h2 class="text-lg font-extrabold">Pengaturan Akun</h2>
+            <p class="text-xs" style="color: var(--text-muted)">
+              Ubah foto profil, nama tampilan, atau tutup akun Playground Anda.
+            </p>
+          </div>
+          <button
+            type="button"
+            class="btn btn-outline btn-sm"
+            :disabled="settingsSaving || closingAccount"
+            @click="closeSettingsModal"
+          >
+            ✕
+          </button>
+        </div>
+
+        <!-- Edit Photo & Name Form -->
+        <form class="space-y-4" @submit.prevent="saveProfileSettings">
+          <div class="flex items-center gap-4">
+            <img
+              v-if="settingsForm.avatarPreviewUrl || auth.user.avatar_url"
+              :src="settingsForm.avatarPreviewUrl || auth.user.avatar_url"
+              :alt="auth.user.name"
+              class="h-16 w-16 shrink-0 rounded-full object-cover"
+              style="border: 2px solid var(--border-hover)"
+              referrerpolicy="no-referrer"
+            />
+            <div
+              v-else
+              class="flex h-16 w-16 shrink-0 items-center justify-center rounded-full text-xl font-bold"
+              style="background: rgba(56, 189, 248, 0.16); color: var(--accent-cyan); border: 2px solid var(--border-hover)"
+            >
+              {{ (settingsForm.name || auth.user.name || 'U').charAt(0).toUpperCase() }}
+            </div>
+
+            <div class="space-y-1.5">
+              <input
+                ref="avatarInputRef"
+                type="file"
+                accept="image/jpeg,image/png,image/webp,image/gif"
+                class="hidden"
+                @change="handleAvatarSelected"
+              />
+              <div class="flex flex-wrap gap-2">
+                <button
+                  type="button"
+                  class="btn btn-outline btn-sm text-xs"
+                  :disabled="settingsSaving || closingAccount"
+                  @click="triggerAvatarPicker"
+                >
+                  📷 Pilih Foto Baru
+                </button>
+                <button
+                  v-if="settingsForm.avatarFile"
+                  type="button"
+                  class="btn btn-outline btn-sm text-xs text-rose-400"
+                  :disabled="settingsSaving || closingAccount"
+                  @click="clearSelectedAvatar"
+                >
+                  Batal Foto
+                </button>
+              </div>
+              <p class="text-[11px]" style="color: var(--text-dim)">
+                JPG, PNG, WebP, atau GIF (maks 5 MB). Disimpan ke Google Drive.
+              </p>
+            </div>
+          </div>
+
+          <div>
+            <label class="mb-1 block text-xs font-semibold" style="color: var(--text-muted)">
+              Email Google (Terhubung)
+            </label>
+            <input
+              type="text"
+              :value="auth.user.email"
+              disabled
+              class="pg-input cursor-not-allowed text-sm opacity-65"
+            />
+          </div>
+
+          <div>
+            <label for="pg-settings-name" class="mb-1 block text-xs font-semibold" style="color: var(--text-muted)">
+              Nama Tampilan
+            </label>
+            <input
+              id="pg-settings-name"
+              v-model="settingsForm.name"
+              type="text"
+              maxlength="80"
+              class="pg-input text-sm"
+              placeholder="Masukkan nama tampilan Anda..."
+              :disabled="settingsSaving || closingAccount"
+            />
+          </div>
+
+          <p v-if="settingsError" class="text-xs text-rose-400">{{ settingsError }}</p>
+
+          <div class="flex justify-end">
+            <button
+              type="submit"
+              class="btn btn-primary btn-sm"
+              :disabled="settingsSaving || closingAccount || !canSaveSettings"
+            >
+              {{ settingsSaving ? 'Menyimpan...' : 'Simpan Profil' }}
+            </button>
+          </div>
+        </form>
+
+        <!-- Danger Zone: Close Account -->
+        <div
+          class="space-y-3 rounded-xl p-4"
+          style="background: rgba(239, 68, 68, 0.08); border: 1px solid rgba(239, 68, 68, 0.35)"
+        >
+          <p class="text-xs font-bold uppercase tracking-wider text-rose-400">
+            Zona Berbahaya — Tutup Akun
+          </p>
+          <p class="text-xs leading-relaxed" style="color: var(--text-muted)">
+            Menutup akun akan menghapus profil Playground, seluruh postingan, foto yang tersimpan di Google Drive, komentar, reaction, dan daftar pertemanan Anda secara permanen. Jika suatu saat login Google lagi, akun baru akan dibuat dari awal.
+          </p>
+          <div>
+            <label for="pg-close-confirm" class="mb-1 block text-[11px] font-semibold text-rose-300">
+              Ketik <span class="font-mono">TUTUP AKUN</span> untuk konfirmasi:
+            </label>
+            <input
+              id="pg-close-confirm"
+              v-model="closeConfirmText"
+              type="text"
+              class="pg-input text-xs"
+              placeholder="TUTUP AKUN"
+              :disabled="closingAccount || settingsSaving"
+            />
+          </div>
+          <p v-if="closeAccountError" class="text-xs text-rose-400">{{ closeAccountError }}</p>
+          <div class="flex justify-end">
+            <button
+              type="button"
+              class="btn btn-outline btn-sm border-rose-500/60 text-xs text-rose-400 hover:bg-rose-500/15"
+              :disabled="closingAccount || settingsSaving || closeConfirmText.trim().toUpperCase() !== 'TUTUP AKUN'"
+              @click="handleCloseAccount"
+            >
+              {{ closingAccount ? 'Menutup Akun...' : 'Tutup Akun Permanen' }}
+            </button>
+          </div>
+        </div>
+      </div>
+    </div>
   </main>
 </template>
 
@@ -981,8 +1145,21 @@ const REACTIONS = [
 
 const googleBtnRef = ref(null);
 const imageInputRef = ref(null);
+const avatarInputRef = ref(null);
 const loadMoreSentinelRef = ref(null);
 const lightboxUrl = ref('');
+
+const showSettingsModal = ref(false);
+const settingsSaving = ref(false);
+const settingsError = ref('');
+const closingAccount = ref(false);
+const closeConfirmText = ref('');
+const closeAccountError = ref('');
+const settingsForm = reactive({
+  name: '',
+  avatarFile: null,
+  avatarPreviewUrl: '',
+});
 const feedFilter = ref('all');
 let feedObserver = null;
 
@@ -1691,6 +1868,132 @@ const handleLogout = async () => {
   initGoogleButton();
 };
 
+const clearSelectedAvatar = () => {
+  if (settingsForm.avatarPreviewUrl) {
+    URL.revokeObjectURL(settingsForm.avatarPreviewUrl);
+  }
+  settingsForm.avatarFile = null;
+  settingsForm.avatarPreviewUrl = '';
+};
+
+const openSettingsModal = () => {
+  if (!auth.user) return;
+  clearSelectedAvatar();
+  settingsForm.name = auth.user.name || '';
+  settingsError.value = '';
+  closeConfirmText.value = '';
+  closeAccountError.value = '';
+  showSettingsModal.value = true;
+};
+
+const closeSettingsModal = () => {
+  if (settingsSaving.value || closingAccount.value) return;
+  clearSelectedAvatar();
+  showSettingsModal.value = false;
+};
+
+const triggerAvatarPicker = () => {
+  if (avatarInputRef.value) {
+    avatarInputRef.value.value = '';
+    avatarInputRef.value.click();
+  }
+};
+
+const handleAvatarSelected = (event) => {
+  const file = event.target.files?.[0];
+  if (!file) return;
+  const allowedTypes = ['image/jpeg', 'image/png', 'image/webp', 'image/gif'];
+  if (!allowedTypes.includes(file.type)) {
+    toast.showToast('Format foto harus JPG, PNG, WebP, atau GIF.');
+    return;
+  }
+  if (file.size > 5 * 1024 * 1024) {
+    toast.showToast('Ukuran foto maksimal 5 MB.');
+    return;
+  }
+  clearSelectedAvatar();
+  settingsForm.avatarFile = file;
+  settingsForm.avatarPreviewUrl = URL.createObjectURL(file);
+};
+
+const canSaveSettings = computed(() => {
+  if (!auth.user) return false;
+  const trimmedName = settingsForm.name.trim();
+  const nameChanged = trimmedName.length > 0 && trimmedName !== (auth.user.name || '');
+  return Boolean(settingsForm.avatarFile) || nameChanged;
+});
+
+const syncUpdatedAuthorInFeed = (updatedUser) => {
+  if (!updatedUser) return;
+  for (const p of [...posts.value, ...pendingNewPosts.value]) {
+    if (p.author?.id === updatedUser.id) {
+      p.author.name = updatedUser.name;
+      p.author.avatar_url = updatedUser.avatar_url;
+    }
+  }
+  Object.values(commentsMap).forEach((list) => {
+    if (!Array.isArray(list)) return;
+    for (const cm of list) {
+      if (cm.author?.id === updatedUser.id) {
+        cm.author.name = updatedUser.name;
+        cm.author.avatar_url = updatedUser.avatar_url;
+      }
+    }
+  });
+};
+
+const saveProfileSettings = async () => {
+  if (!auth.user || settingsSaving.value || !canSaveSettings.value) return;
+  settingsSaving.value = true;
+  settingsError.value = '';
+  try {
+    let updatedUser = auth.user;
+    if (settingsForm.avatarFile) {
+      updatedUser = await auth.uploadProfileAvatar(settingsForm.avatarFile);
+    }
+    const trimmedName = settingsForm.name.trim();
+    if (trimmedName && trimmedName !== (updatedUser?.name || '')) {
+      updatedUser = await auth.updateProfileName(trimmedName);
+    }
+    syncUpdatedAuthorInFeed(updatedUser);
+    clearSelectedAvatar();
+    showSettingsModal.value = false;
+    toast.showToast('Profil Playground berhasil diperbarui!');
+  } catch (err) {
+    settingsError.value = err.message || 'Gagal memperbarui profil.';
+  } finally {
+    settingsSaving.value = false;
+  }
+};
+
+const handleCloseAccount = async () => {
+  if (!auth.user || closingAccount.value) return;
+  if (closeConfirmText.value.trim().toUpperCase() !== 'TUTUP AKUN') return;
+  closingAccount.value = true;
+  closeAccountError.value = '';
+  try {
+    await auth.closeAccount();
+    clearSelectedAvatar();
+    showSettingsModal.value = false;
+    clearPrivateMediaCache();
+    feedFilter.value = 'all';
+    friendsData.friends = [];
+    friendsData.incomingRequests = [];
+    friendsData.outgoingRequests = [];
+    discoverUsersList.value = [];
+    Object.keys(openComments).forEach((k) => delete openComments[k]);
+    Object.keys(commentsMap).forEach((k) => delete commentsMap[k]);
+    await loadPosts(true);
+    toast.showToast('Akun Playground Anda telah ditutup permanen.');
+    await nextTick();
+    initGoogleButton();
+  } catch (err) {
+    closeAccountError.value = err.message || 'Gagal menutup akun.';
+  } finally {
+    closingAccount.value = false;
+  }
+};
+
 const initGoogleButton = () => {
   if (auth.user || !auth.googleClientId || !googleBtnRef.value) return;
   const gsi = window.google?.accounts?.id;
@@ -1767,6 +2070,7 @@ onMounted(async () => {
 
 onUnmounted(() => {
   stopAutoRefresh();
+  clearSelectedAvatar();
   clearPrivateMediaCache();
   document.removeEventListener('visibilitychange', handleVisibilityChange);
   if (feedObserver) {
