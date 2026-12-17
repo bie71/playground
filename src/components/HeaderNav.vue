@@ -1,7 +1,7 @@
 <template>
   <header class="site-header" :class="{ scrolled: isScrolled }">
     <div class="container header-container">
-      <a href="/" class="brand-logo" :aria-label="`${siteNav.brand.name || 'Home'} Homepage`">
+      <a :href="PORTFOLIO_ORIGIN" class="brand-logo" :aria-label="`${siteNav.brand.name || 'Home'} Homepage`">
         <span class="logo-text">
           {{ siteNav.brand.name }}<template v-if="siteNav.brand.sub"><span class="accent-dot">.</span><span class="logo-sub">{{ siteNav.brand.sub }}</span></template>
         </span>
@@ -85,7 +85,7 @@
 
         <a
           v-if="siteNav.brand.headerCtaText"
-          :href="`/#${(siteNav.brand.headerCtaTarget || 'contact').replace(/^#/, '')}`"
+          :href="`${PORTFOLIO_ORIGIN}/#${(siteNav.brand.headerCtaTarget || 'contact').replace(/^#/, '')}`"
           class="btn btn-outline btn-sm"
         >
           {{ siteNav.brand.headerCtaText }}
@@ -150,7 +150,7 @@
 
 <script setup>
 import { onMounted, onUnmounted, ref } from 'vue';
-import { useSiteNavStore } from '../stores/siteNav';
+import { PORTFOLIO_ORIGIN, useSiteNavStore } from '../stores/siteNav';
 import { useThemeStore } from '../stores/theme';
 
 const siteNav = useSiteNavStore();
@@ -162,8 +162,10 @@ const isMobileMenuOpen = ref(false);
 const openDropdownId = ref(null);
 const openMobileGroupId = ref('idebox');
 
-const isExternal = (href = '') => /^https?:\/\//i.test(href);
-const isPlaygroundLink = (href = '') => href === '/playground' || href === '/playground/';
+const isExternal = (href = '') =>
+  /^https?:\/\//i.test(href) && !href.startsWith(PORTFOLIO_ORIGIN) && !href.startsWith('https://playground.idebox.my.id');
+const isPlaygroundLink = (href = '') =>
+  href === '/' || href === '/playground' || href === '/playground/' || href.startsWith('https://playground.idebox.my.id');
 const isGroupActive = (item) =>
   Array.isArray(item?.children) && item.children.some((c) => isPlaygroundLink(c.href));
 

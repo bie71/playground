@@ -2,6 +2,9 @@ import { defineStore } from 'pinia';
 import { computed, ref } from 'vue';
 
 export const API_BASE = (import.meta.env.VITE_API_BASE || 'https://api.idebox.my.id').replace(/\/+$/, '');
+export const PORTFOLIO_ORIGIN = (
+  import.meta.env.VITE_PORTFOLIO_ORIGIN || 'https://www.idebox.my.id'
+).replace(/\/+$/, '');
 
 const DEFAULT_BRAND = {
   name: 'Bie77',
@@ -12,22 +15,22 @@ const DEFAULT_BRAND = {
 };
 
 const DEFAULT_NAV_LINKS = [
-  { id: 'hero', label: 'Beranda', href: '/#hero', to: '', children: [] },
-  { id: 'about', label: 'Tentang', href: '/#about', to: '', children: [] },
-  { id: 'portfolio', label: 'Proyek', href: '/#portfolio', to: '', children: [] },
+  { id: 'hero', label: 'Beranda', href: `${PORTFOLIO_ORIGIN}/#hero`, to: '', children: [] },
+  { id: 'about', label: 'Tentang', href: `${PORTFOLIO_ORIGIN}/#about`, to: '', children: [] },
+  { id: 'portfolio', label: 'Proyek', href: `${PORTFOLIO_ORIGIN}/#portfolio`, to: '', children: [] },
   {
     id: 'idebox',
     label: 'Idebox',
     href: '',
     to: '',
     children: [
-      { id: 'tools', label: 'Tools', href: '/tools', to: '' },
-      { id: 'news', label: 'News', href: '/news', to: '' },
-      { id: 'docs', label: 'Docs', href: '/docs', to: '' },
-      { id: 'playground', label: 'Playground', href: '/playground', to: '' },
+      { id: 'tools', label: 'Tools', href: `${PORTFOLIO_ORIGIN}/tools`, to: '' },
+      { id: 'news', label: 'News', href: `${PORTFOLIO_ORIGIN}/news`, to: '' },
+      { id: 'docs', label: 'Docs', href: `${PORTFOLIO_ORIGIN}/docs`, to: '' },
+      { id: 'playground', label: 'Playground', href: '/', to: '' },
     ],
   },
-  { id: 'contact', label: 'Kontak', href: '/#contact', to: '', children: [] },
+  { id: 'contact', label: 'Kontak', href: `${PORTFOLIO_ORIGIN}/#contact`, to: '', children: [] },
 ];
 
 const DEFAULT_FOOTER = {
@@ -41,9 +44,20 @@ const DEFAULT_FOOTER = {
 const normalizeTargetHref = (item) => {
   const to = (item?.to || '').trim();
   const href = (item?.href || '').trim();
-  if (to) return to.startsWith('/') ? to : `/${to}`;
-  if (href.startsWith('#')) return `/${href}`;
-  return href;
+  const raw = to || href;
+  if (!raw) return '';
+
+  if (
+    raw === '/playground' ||
+    raw === '/playground/' ||
+    raw.startsWith('https://playground.idebox.my.id')
+  ) {
+    return '/';
+  }
+  if (/^https?:\/\//i.test(raw)) return raw;
+  if (raw.startsWith('#')) return `${PORTFOLIO_ORIGIN}/${raw}`;
+  if (raw.startsWith('/')) return `${PORTFOLIO_ORIGIN}${raw}`;
+  return `${PORTFOLIO_ORIGIN}/${raw}`;
 };
 
 const mapNavItem = (item, idx) => {

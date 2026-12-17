@@ -1,7 +1,8 @@
 import path from 'node:path';
 
 const PORT = Number(process.env.PORT || 4174);
-const BASE_PATH = (process.env.VITE_BASE_PATH || '/playground').replace(/\/+$/, '');
+const rawBase = (process.env.VITE_BASE_PATH || '/').trim();
+const BASE_PATH = rawBase === '/' ? '' : rawBase.replace(/\/+$/, '');
 const DIST_DIR = path.resolve(new URL('./dist', import.meta.url).pathname);
 
 Bun.serve({
@@ -10,7 +11,7 @@ Bun.serve({
     const url = new URL(req.url);
     let pathname = url.pathname;
 
-    if (pathname === '/health' || pathname === `${BASE_PATH}/health`) {
+    if (pathname === '/health' || (BASE_PATH && pathname === `${BASE_PATH}/health`)) {
       return Response.json({ status: 'ok', service: 'idebox-playground' });
     }
 
@@ -41,4 +42,4 @@ Bun.serve({
   },
 });
 
-console.log(`idebox-playground listening on http://0.0.0.0:${PORT}${BASE_PATH}/`);
+console.log(`idebox-playground listening on http://0.0.0.0:${PORT}${BASE_PATH || '/'}`);

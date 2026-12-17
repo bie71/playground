@@ -2,7 +2,7 @@
 FROM oven/bun:1-alpine AS builder
 WORKDIR /app
 
-ARG VITE_BASE_PATH=/playground/
+ARG VITE_BASE_PATH=/
 ARG VITE_API_BASE=https://api.idebox.my.id
 ENV VITE_BASE_PATH=$VITE_BASE_PATH
 ENV VITE_API_BASE=$VITE_API_BASE
@@ -24,6 +24,6 @@ COPY --from=builder /app/package.json ./package.json
 USER bun
 EXPOSE 4174
 ENV PORT=4174 \
-    VITE_BASE_PATH=/playground
+    VITE_BASE_PATH=/
 
 CMD ["bun", "run", "server.ts"]

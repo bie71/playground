@@ -47,7 +47,7 @@ jobs:
           tags: ${{ steps.meta.outputs.tags }}
           labels: ${{ steps.meta.outputs.labels }}
           build-args: |
-            VITE_BASE_PATH=/playground/
+            VITE_BASE_PATH=/
             VITE_API_BASE=https://api.idebox.my.id
           cache-from: type=gha
           cache-to: type=gha,mode=max
@@ -75,8 +75,7 @@ jobs:
             echo "$GITHUB_TOKEN" | podman login ghcr.io -u "$GITHUB_ACTOR" --password-stdin
             IMAGE="ghcr.io/$(echo "$GITHUB_REPOSITORY" | tr '[:upper:]' '[:lower:]'):latest"
             podman pull "$IMAGE"
-            if [ ! -f /etc/containers/systemd/idebox-playground.container ]; then
-              cat <<EOF > /etc/containers/systemd/idebox-playground.container
+            cat <<EOF > /etc/containers/systemd/idebox-playground.container
             [Unit]
             Description=idebox-playground Bun Social App
             After=network-online.target
@@ -87,7 +86,7 @@ jobs:
             Network=umami.network
             PublishPort=127.0.0.1:4174:4174
             Environment=PORT=4174
-            Environment=VITE_BASE_PATH=/playground
+            Environment=VITE_BASE_PATH=/
 
             [Service]
             Restart=always
@@ -96,9 +95,6 @@ jobs:
             [Install]
             WantedBy=multi-user.target
             EOF
-            else
-              sed -i "s|^Image=.*|Image=${IMAGE}|" /etc/containers/systemd/idebox-playground.container
-            fi
             systemctl daemon-reload
             systemctl restart idebox-playground.service
             systemctl is-active idebox-playground.service

@@ -3,7 +3,7 @@
     <div class="container">
       <div class="footer-top">
         <div>
-          <a href="/" class="brand-logo">
+          <a :href="PORTFOLIO_ORIGIN" class="brand-logo">
             <span class="logo-text">{{ siteNav.footer.brand || 'Bie77.dev' }}</span>
           </a>
           <p v-if="siteNav.footer.tagline" class="footer-tagline">{{ siteNav.footer.tagline }}</p>
@@ -27,7 +27,7 @@
 
 <script setup>
 import { computed } from 'vue';
-import { useSiteNavStore } from '../stores/siteNav';
+import { PORTFOLIO_ORIGIN, useSiteNavStore } from '../stores/siteNav';
 
 const siteNav = useSiteNavStore();
 const flatLinks = computed(() =>
