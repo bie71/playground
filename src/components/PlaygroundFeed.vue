@@ -168,12 +168,13 @@
             </p>
             <button
               type="button"
-              class="text-xs hover:underline"
+              class="inline-flex h-8 w-8 items-center justify-center rounded-lg text-lg leading-none transition hover:bg-[var(--bg-input)]"
               style="color: var(--text-muted)"
               :disabled="friendsLoading"
               @click="loadFriends(true)"
+              aria-label="Muat ulang daftar teman"
             >
-              {{ friendsLoading ? '...' : '↻' }}
+              <span :class="friendsLoading ? 'inline-block animate-spin' : ''">{{ friendsLoading ? '…' : '↻' }}</span>
             </button>
           </div>
 
@@ -216,7 +217,7 @@
               Belum ada teman mutual. Cari pengguna di tab "Cari" untuk terhubung.
             </p>
             <div
-              v-for="fr in friendsData.friends"
+              v-for="fr in visibleFriends"
               :key="`fr-${fr.id}`"
               class="flex items-center justify-between gap-2 rounded-xl p-2"
               style="background: var(--bg-input); border: 1px solid var(--border-subtle)"
@@ -248,15 +249,43 @@
               </button>
             </div>
 
+            <button
+              v-if="friendsData.friends.length > 3"
+              type="button"
+              class="w-full rounded-lg py-1.5 text-[11px] font-semibold"
+              style="background: var(--bg-input); border: 1px solid var(--border-subtle); color: var(--accent-cyan)"
+              @click="friendsShowAll = !friendsShowAll"
+            >
+              {{ friendsShowAll ? 'Ringkas' : `Lihat semua ${friendsData.friends.length} teman` }}
+            </button>
+
             <div v-if="friendsData.outgoingRequests.length > 0" class="pt-2" style="border-top: 1px solid var(--border-subtle)">
-              <p class="mb-1.5 text-[11px] font-semibold" style="color: var(--text-dim)">Permintaan Terkirim</p>
+              <p class="mb-1.5 text-[11px] font-semibold" style="color: var(--text-dim)">
+                Permintaan Terkirim ({{ friendsData.outgoingRequests.length }})
+              </p>
               <div
-                v-for="out in friendsData.outgoingRequests"
+                v-for="out in visibleOutgoing"
                 :key="`out-${out.id}`"
                 class="mb-1.5 flex items-center justify-between gap-2 rounded-xl p-2"
                 style="background: var(--bg-input); border: 1px solid var(--border-subtle)"
               >
-                <span class="cursor-pointer truncate text-xs" @click="openUserModal(out.id)">{{ out.name }}</span>
+                <div class="flex min-w-0 flex-1 cursor-pointer items-center gap-2" @click="openUserModal(out.id)">
+                  <img
+                    v-if="out.avatar_url"
+                    :src="out.avatar_url"
+                    :alt="out.name"
+                    class="h-8 w-8 shrink-0 rounded-full object-cover"
+                    referrerpolicy="no-referrer"
+                  />
+                  <div
+                    v-else
+                    class="flex h-8 w-8 shrink-0 items-center justify-center rounded-full text-xs font-bold"
+                    style="background: rgba(56, 189, 248, 0.16); color: var(--accent-cyan)"
+                  >
+                    {{ (out.name || '?').charAt(0).toUpperCase() }}
+                  </div>
+                  <span class="min-w-0 flex-1 truncate text-xs font-semibold" :title="out.name">{{ out.name }}</span>
+                </div>
                 <button
                   type="button"
                   class="shrink-0 text-[11px] text-amber-400 hover:underline"
@@ -266,6 +295,15 @@
                   Batal
                 </button>
               </div>
+              <button
+                v-if="friendsData.outgoingRequests.length > 3"
+                type="button"
+                class="w-full rounded-lg py-1.5 text-[11px] font-semibold"
+                style="background: var(--bg-input); border: 1px solid var(--border-subtle); color: var(--accent-cyan)"
+                @click="outgoingShowAll = !outgoingShowAll"
+              >
+                {{ outgoingShowAll ? 'Ringkas' : `Lihat semua ${friendsData.outgoingRequests.length} permintaan` }}
+              </button>
             </div>
           </div>
 
@@ -1306,6 +1344,20 @@ const friendsData = reactive({
 const discoverQuery = ref('');
 const discoverLoading = ref(false);
 const discoverUsersList = ref([]);
+const friendsShowAll = ref(false);
+const outgoingShowAll = ref(false);
+
+const visibleFriends = computed(() =>
+  friendsShowAll.value ? friendsData.friends : friendsData.friends.slice(0, 3),
+);
+const visibleOutgoing = computed(() =>
+  outgoingShowAll.value ? friendsData.outgoingRequests : friendsData.outgoingRequests.slice(0, 3),
+);
+
+watch(friendsTab, () => {
+  friendsShowAll.value = false;
+  outgoingShowAll.value = false;
+});
 
 const openComments = reactive({});
 const commentsMap = reactive({});
@@ -1834,6 +1886,8 @@ const formatRelativeTime = (iso) => {
 };
 
 const loadFriends = async (silent = false) => {
+  friendsShowAll.value = false;
+  outgoingShowAll.value = false;
   if (!auth.user || !auth.token) {
     friendsData.friends = [];
     friendsData.incomingRequests = [];
