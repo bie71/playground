@@ -653,6 +653,13 @@
                 </div>
                 <div>
                   <p class="font-bold leading-tight">{{ post.author?.name }}</p>
+                  <p
+                    v-if="post.author?.email"
+                    class="break-all text-[11px]"
+                    style="color: var(--text-muted)"
+                  >
+                    {{ post.author.email }}
+                  </p>
                   <p class="flex flex-wrap items-center gap-1.5 text-xs" style="color: var(--text-dim)">
                     <span>{{ formatRelativeTime(post.created_at) }}</span>
                     <span>·</span>
@@ -811,6 +818,13 @@
                             {{ formatRelativeTime(cm.created_at) }}
                             <template v-if="cm.updated_at"> · (diedit)</template>
                           </span>
+                        </p>
+                        <p
+                          v-if="cm.author?.email"
+                          class="break-all text-[11px]"
+                          style="color: var(--text-muted)"
+                        >
+                          {{ cm.author.email }}
                         </p>
 
                         <!-- Inline Comment Edit Form -->
@@ -1024,6 +1038,33 @@
           </div>
 
           <div>
+            <label class="mb-1 block text-xs font-semibold" style="color: var(--text-muted)">
+              Privasi Email
+            </label>
+            <div class="flex flex-wrap items-center gap-1.5">
+              <button
+                v-for="opt in EMAIL_VISIBILITY_OPTIONS"
+                :key="opt.id"
+                type="button"
+                :title="opt.desc"
+                class="rounded-full px-2.5 py-1 text-xs font-medium transition"
+                :style="
+                  settingsForm.emailVisibility === opt.id
+                    ? 'background: rgba(56, 189, 248, 0.2); border: 1px solid rgba(56, 189, 248, 0.55); color: var(--accent-cyan); font-weight: 700;'
+                    : 'background: var(--bg-input); border: 1px solid var(--border-subtle); color: var(--text-muted);'
+                "
+                :disabled="settingsSaving || closingAccount"
+                @click="settingsForm.emailVisibility = opt.id"
+              >
+                {{ opt.icon }} {{ opt.label }}
+              </button>
+            </div>
+            <p class="mt-1 text-[11px]" style="color: var(--text-dim)">
+              Email Anda ditampilkan di postingan &amp; komentar sesuai pilihan ini.
+            </p>
+          </div>
+
+          <div>
             <label for="pg-settings-name" class="mb-1 block text-xs font-semibold" style="color: var(--text-muted)">
               Nama Tampilan
             </label>
@@ -1135,6 +1176,12 @@ const VISIBILITY_OPTIONS = [
   { id: 'private', icon: '🔒', label: 'Hanya Saya', desc: 'Khusus diri sendiri (gambar diproteksi)' },
 ];
 
+const EMAIL_VISIBILITY_OPTIONS = [
+  { id: 'public', icon: '🌐', label: 'Publik', desc: 'Email terlihat oleh semua pengunjung' },
+  { id: 'friends', icon: '👥', label: 'Teman', desc: 'Email hanya terlihat oleh Anda & teman mutual' },
+  { id: 'private', icon: '🔒', label: 'Hanya Saya', desc: 'Email hanya terlihat oleh Anda sendiri' },
+];
+
 const REACTIONS = [
   { id: 'like', emoji: '👍', label: 'Like' },
   { id: 'love', emoji: '❤️', label: 'Love' },
@@ -1157,6 +1204,7 @@ const closeConfirmText = ref('');
 const closeAccountError = ref('');
 const settingsForm = reactive({
   name: '',
+  emailVisibility: 'private',
   avatarFile: null,
   avatarPreviewUrl: '',
 });
@@ -1880,6 +1928,7 @@ const openSettingsModal = () => {
   if (!auth.user) return;
   clearSelectedAvatar();
   settingsForm.name = auth.user.name || '';
+  settingsForm.emailVisibility = auth.user.email_visibility || 'private';
   settingsError.value = '';
   closeConfirmText.value = '';
   closeAccountError.value = '';
@@ -1920,7 +1969,9 @@ const canSaveSettings = computed(() => {
   if (!auth.user) return false;
   const trimmedName = settingsForm.name.trim();
   const nameChanged = trimmedName.length > 0 && trimmedName !== (auth.user.name || '');
-  return Boolean(settingsForm.avatarFile) || nameChanged;
+  const emailVisibilityChanged =
+    (settingsForm.emailVisibility || 'private') !== (auth.user.email_visibility || 'private');
+  return Boolean(settingsForm.avatarFile) || nameChanged || emailVisibilityChanged;
 });
 
 const syncUpdatedAuthorInFeed = (updatedUser) => {
@@ -1929,6 +1980,7 @@ const syncUpdatedAuthorInFeed = (updatedUser) => {
     if (p.author?.id === updatedUser.id) {
       p.author.name = updatedUser.name;
       p.author.avatar_url = updatedUser.avatar_url;
+      if (updatedUser.email) p.author.email = updatedUser.email;
     }
   }
   Object.values(commentsMap).forEach((list) => {
@@ -1937,6 +1989,7 @@ const syncUpdatedAuthorInFeed = (updatedUser) => {
       if (cm.author?.id === updatedUser.id) {
         cm.author.name = updatedUser.name;
         cm.author.avatar_url = updatedUser.avatar_url;
+        if (updatedUser.email) cm.author.email = updatedUser.email;
       }
     }
   });
@@ -1955,10 +2008,16 @@ const saveProfileSettings = async () => {
     if (trimmedName && trimmedName !== (updatedUser?.name || '')) {
       updatedUser = await auth.updateProfileName(trimmedName);
     }
+    if (
+      (settingsForm.emailVisibility || 'private') !==
+      (updatedUser?.email_visibility || 'private')
+    ) {
+      updatedUser = await auth.updatePrivacySettings(settingsForm.emailVisibility || 'private');
+    }
     syncUpdatedAuthorInFeed(updatedUser);
     clearSelectedAvatar();
     showSettingsModal.value = false;
-    toast.showToast('Profil Playground berhasil diperbarui!');
+    toast.showToast('Pengaturan Playground berhasil diperbarui!');
   } catch (err) {
     settingsError.value = err.message || 'Gagal memperbarui profil.';
   } finally {

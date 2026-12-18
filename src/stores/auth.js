@@ -124,6 +124,24 @@ export const useAuthStore = defineStore('auth', () => {
     return data.user;
   };
 
+  const updatePrivacySettings = async (emailVisibility) => {
+    if (!token.value) throw new Error('Sesi tidak valid.');
+    const res = await fetch(`${API_BASE}/v1/playground/settings`, {
+      method: 'PUT',
+      headers: {
+        'Content-Type': 'application/json',
+        Authorization: `Bearer ${token.value}`,
+      },
+      body: JSON.stringify({ email_visibility: emailVisibility }),
+    });
+    const data = await res.json().catch(() => ({}));
+    if (!res.ok) {
+      throw new Error(data.error || `Gagal memperbarui privasi email (HTTP ${res.status})`);
+    }
+    if (data.user) user.value = data.user;
+    return data.user;
+  };
+
   const closeAccount = async () => {
     if (!token.value) throw new Error('Sesi tidak valid.');
     const res = await fetch(`${API_BASE}/v1/playground/account`, {
@@ -148,6 +166,7 @@ export const useAuthStore = defineStore('auth', () => {
     signInWithGoogleCredential,
     updateProfileName,
     uploadProfileAvatar,
+    updatePrivacySettings,
     closeAccount,
     logout,
   };
