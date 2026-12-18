@@ -221,7 +221,7 @@
               class="flex items-center justify-between gap-2 rounded-xl p-2"
               style="background: var(--bg-input); border: 1px solid var(--border-subtle)"
             >
-              <div class="flex min-w-0 items-center gap-2">
+              <div class="flex min-w-0 cursor-pointer items-center gap-2" @click="openUserModal(fr.id)">
                 <img
                   v-if="fr.avatar_url"
                   :src="fr.avatar_url"
@@ -256,7 +256,7 @@
                 class="mb-1.5 flex items-center justify-between gap-2 rounded-xl p-2"
                 style="background: var(--bg-input); border: 1px solid var(--border-subtle)"
               >
-                <span class="truncate text-xs">{{ out.name }}</span>
+                <span class="cursor-pointer truncate text-xs" @click="openUserModal(out.id)">{{ out.name }}</span>
                 <button
                   type="button"
                   class="shrink-0 text-[11px] text-amber-400 hover:underline"
@@ -280,7 +280,7 @@
               class="rounded-xl p-2.5"
               style="background: var(--bg-input); border: 1px solid var(--border-subtle)"
             >
-              <div class="flex items-center gap-2">
+              <div class="flex cursor-pointer items-center gap-2" @click="openUserModal(req.id)">
                 <img
                   v-if="req.avatar_url"
                   :src="req.avatar_url"
@@ -343,7 +343,7 @@
                 class="flex items-center justify-between gap-2 rounded-xl p-2"
                 style="background: var(--bg-input); border: 1px solid var(--border-subtle)"
               >
-                <div class="flex min-w-0 items-center gap-2">
+                <div class="flex min-w-0 cursor-pointer items-center gap-2" @click="openUserModal(u.id)">
                   <img
                     v-if="u.avatar_url"
                     :src="u.avatar_url"
@@ -640,19 +640,21 @@
                   v-if="post.author?.avatar_url"
                   :src="post.author.avatar_url"
                   :alt="post.author.name"
-                  class="h-10 w-10 rounded-full object-cover"
+                  class="h-10 w-10 cursor-pointer rounded-full object-cover"
                   style="border: 1px solid var(--border-subtle)"
                   referrerpolicy="no-referrer"
+                  @click="post.author?.id && openUserModal(post.author.id)"
                 />
                 <div
                   v-else
-                  class="flex h-10 w-10 items-center justify-center rounded-full font-bold"
+                  class="flex h-10 w-10 cursor-pointer items-center justify-center rounded-full font-bold"
                   style="background: rgba(56, 189, 248, 0.16); color: var(--accent-cyan)"
+                  @click="post.author?.id && openUserModal(post.author.id)"
                 >
                   {{ (post.author?.name || '?').charAt(0).toUpperCase() }}
                 </div>
                 <div>
-                  <p class="font-bold leading-tight">{{ post.author?.name }}</p>
+                  <p class="cursor-pointer font-bold leading-tight" @click="post.author?.id && openUserModal(post.author.id)">{{ post.author?.name }}</p>
                   <p
                     v-if="post.author?.email"
                     class="break-all text-[11px]"
@@ -801,19 +803,21 @@
                         v-if="cm.author?.avatar_url"
                         :src="cm.author.avatar_url"
                         :alt="cm.author.name"
-                        class="mt-0.5 h-7 w-7 shrink-0 rounded-full object-cover"
+                        class="mt-0.5 h-7 w-7 shrink-0 cursor-pointer rounded-full object-cover"
                         referrerpolicy="no-referrer"
+                        @click="cm.author?.id && openUserModal(cm.author.id)"
                       />
                       <div
                         v-else
-                        class="mt-0.5 flex h-7 w-7 shrink-0 items-center justify-center rounded-full text-xs font-bold"
+                        class="mt-0.5 flex h-7 w-7 shrink-0 cursor-pointer items-center justify-center rounded-full text-xs font-bold"
                         style="background: rgba(56, 189, 248, 0.16); color: var(--accent-cyan)"
+                        @click="cm.author?.id && openUserModal(cm.author.id)"
                       >
                         {{ (cm.author?.name || '?').charAt(0).toUpperCase() }}
                       </div>
                       <div class="min-w-0 flex-1">
                         <p class="text-xs font-bold">
-                          {{ cm.author?.name }}
+                          <span class="cursor-pointer" @click="cm.author?.id && openUserModal(cm.author.id)">{{ cm.author?.name }}</span>
                           <span class="ml-1 font-normal" style="color: var(--text-dim)">
                             {{ formatRelativeTime(cm.created_at) }}
                             <template v-if="cm.updated_at"> · (diedit)</template>
@@ -952,10 +956,10 @@
     <!-- Account Settings & Close Account Modal -->
     <div
       v-if="showSettingsModal && auth.user"
-      class="fixed inset-0 z-[100] flex items-center justify-center overflow-y-auto bg-black/75 p-4"
+      class="fixed inset-x-0 bottom-0 top-[var(--header-height)] z-[100] flex items-start justify-center overflow-y-auto bg-black/75 px-4 py-4 sm:inset-0 sm:items-center"
       @click.self="closeSettingsModal"
     >
-      <div class="pg-card w-full max-w-lg space-y-5 p-6">
+      <div class="pg-card my-auto w-full max-w-lg max-h-[calc(100dvh-var(--header-height)-2rem)] space-y-5 overflow-y-auto p-6">
         <div class="flex items-center justify-between gap-3">
           <div>
             <h2 class="text-lg font-extrabold">Pengaturan Akun</h2>
@@ -1130,6 +1134,54 @@
         </div>
       </div>
     </div>
+    <!-- Public User Detail Modal -->
+    <div
+      v-if="showUserModal"
+      class="fixed inset-x-0 bottom-0 top-[var(--header-height)] z-[100] flex items-start justify-center overflow-y-auto bg-black/75 px-4 py-4 sm:inset-0 sm:items-center"
+      @click.self="closeUserModal"
+    >
+      <div class="pg-card my-auto w-full max-w-lg max-h-[calc(100dvh-var(--header-height)-2rem)] space-y-4 overflow-y-auto p-6">
+        <div class="flex items-center justify-between gap-3">
+          <h2 class="text-lg font-extrabold">Detail Pengguna</h2>
+          <button type="button" class="btn btn-outline btn-sm" @click="closeUserModal">✕</button>
+        </div>
+        <p v-if="userModalLoading && !userModalData" class="text-sm" style="color: var(--text-muted)">Memuat profil pengguna...</p>
+        <p v-else-if="userModalError" class="text-sm text-rose-400">{{ userModalError }}</p>
+        <template v-else-if="userModalData">
+          <div class="flex items-center gap-3.5">
+            <img v-if="userModalData.avatar_url" :src="userModalData.avatar_url" :alt="userModalData.name" class="h-16 w-16 shrink-0 rounded-full object-cover" style="border: 2px solid var(--border-hover)" referrerpolicy="no-referrer" />
+            <div v-else class="flex h-16 w-16 shrink-0 items-center justify-center rounded-full text-xl font-bold" style="background: rgba(56, 189, 248, 0.16); color: var(--accent-cyan); border: 2px solid var(--border-hover)">
+              {{ (userModalData.name || '?').charAt(0).toUpperCase() }}
+            </div>
+            <div class="min-w-0 flex-1">
+              <p class="truncate text-base font-bold">{{ userModalData.name }}</p>
+              <p v-if="userModalData.email" class="break-all text-xs" style="color: var(--text-muted)">{{ userModalData.email }}</p>
+              <p class="mt-1 text-[11px]" style="color: var(--text-dim)">Bergabung {{ formatUserDate(userModalData.created_at) }}</p>
+            </div>
+          </div>
+          <div class="flex flex-wrap items-center gap-2 text-xs" style="color: var(--text-muted)">
+            <span class="rounded-full px-2.5 py-1" style="background: var(--bg-input); border: 1px solid var(--border-subtle)">{{ userModalData.friends_count }} teman</span>
+            <span class="rounded-full px-2.5 py-1" style="background: var(--bg-input); border: 1px solid var(--border-subtle)">{{ userModalData.posts_count }} postingan</span>
+          </div>
+          <div>
+            <button v-if="userModalData.relation === 'none' && auth.user" type="button" class="btn btn-primary btn-sm" :disabled="friendBusyId === userModalData.id" @click="handleUserModalAction">Tambah Teman</button>
+            <button v-else-if="userModalData.relation === 'request_sent'" type="button" class="btn btn-outline btn-sm" disabled>Menunggu Konfirmasi</button>
+            <button v-else-if="userModalData.relation === 'request_received'" type="button" class="btn btn-primary btn-sm" :disabled="friendBusyId === userModalData.id" @click="handleUserModalAction">Terima Permintaan</button>
+            <button v-else-if="userModalData.relation === 'friend'" type="button" class="btn btn-outline btn-sm text-rose-400" :disabled="friendBusyId === userModalData.id" @click="handleUserModalAction">Hapus Teman</button>
+            <p v-else-if="userModalData.relation === 'none' && !auth.user" class="text-xs" style="color: var(--text-muted)">Login untuk menambah teman</p>
+          </div>
+          <div class="space-y-2 pt-3" style="border-top: 1px solid var(--border-subtle)">
+            <p class="text-xs font-semibold uppercase tracking-wider" style="color: var(--accent-cyan)">Postingan Terbaru</p>
+            <p v-if="userModalPosts.length === 0" class="text-xs" style="color: var(--text-muted)">Belum ada postingan yang dapat dilihat.</p>
+            <div v-for="p in userModalPosts" :key="`um-${p.id}`" class="flex items-center gap-2.5 rounded-xl p-2" style="background: var(--bg-input); border: 1px solid var(--border-subtle)">
+              <img v-if="p.media_url && resolvePostImageSrc(p)" :src="resolvePostImageSrc(p)" alt="Gambar postingan" class="h-11 w-11 shrink-0 rounded-lg object-cover" />
+              <p class="min-w-0 flex-1 truncate text-xs">{{ p.content_text || (p.post_type === 'image' ? '📷 Foto' : '-') }}</p>
+              <span class="shrink-0 text-[10px]" style="color: var(--text-dim)">{{ formatRelativeTime(p.created_at) }}</span>
+            </div>
+          </div>
+        </template>
+      </div>
+    </div>
   </main>
 </template>
 
@@ -1197,6 +1249,11 @@ const loadMoreSentinelRef = ref(null);
 const lightboxUrl = ref('');
 
 const showSettingsModal = ref(false);
+const showUserModal = ref(false);
+const userModalData = ref(null);
+const userModalLoading = ref(false);
+const userModalError = ref('');
+const userModalPosts = ref([]);
 const settingsSaving = ref(false);
 const settingsError = ref('');
 const closingAccount = ref(false);
@@ -1894,6 +1951,96 @@ const removeFriend = async (targetUser, confirmMsg = '') => {
     toast.showToast('Relasi pertemanan diperbarui.');
     await loadFriends(true);
     if (friendsTab.value === 'discover') await searchDiscoverUsers();
+    await loadPosts(true);
+  } catch (err) {
+    toast.showToast(err.message || 'Gagal memperbarui pertemanan.');
+  } finally {
+    friendBusyId.value = null;
+  }
+};
+
+const formatUserDate = (value) => {
+  const d = new Date(value);
+  return Number.isNaN(d.getTime())
+    ? '-'
+    : new Intl.DateTimeFormat('id-ID', { dateStyle: 'long' }).format(d);
+};
+
+const loadUserModal = async (userId, silent = false) => {
+  if (!silent) userModalLoading.value = true;
+  userModalError.value = '';
+  try {
+    const res = await fetch(`${API_BASE}/v1/playground/users/${userId}`, {
+      headers: authHeaders(),
+    });
+    const data = await res.json().catch(() => ({}));
+    if (!res.ok) throw new Error(data.error || `HTTP ${res.status}`);
+    userModalData.value = data;
+    const pRes = await fetch(`${API_BASE}/v1/playground/posts?user_id=${userId}&limit=6`, {
+      headers: authHeaders(),
+    });
+    if (pRes.ok) {
+      const pData = await pRes.json();
+      userModalPosts.value = pData.items || [];
+      ensurePrivateMediaForPosts(userModalPosts.value);
+    } else {
+      userModalPosts.value = [];
+    }
+  } catch (err) {
+    userModalError.value = err.message || 'Gagal memuat detail pengguna.';
+  } finally {
+    userModalLoading.value = false;
+  }
+};
+
+const openUserModal = async (userId) => {
+  if (!userId) return;
+  showUserModal.value = true;
+  userModalData.value = null;
+  userModalPosts.value = [];
+  await loadUserModal(userId);
+};
+
+const closeUserModal = () => {
+  showUserModal.value = false;
+  userModalData.value = null;
+  userModalPosts.value = [];
+  userModalError.value = '';
+};
+
+const handleUserModalAction = async () => {
+  const u = userModalData.value;
+  if (!u || !auth.user || friendBusyId.value) return;
+  friendBusyId.value = u.id;
+  try {
+    let res;
+    if (u.relation === 'none') {
+      res = await fetch(`${API_BASE}/v1/playground/friends/request`, {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json', ...authHeaders() },
+        body: JSON.stringify({ user_id: u.id }),
+      });
+    } else if (u.relation === 'request_received') {
+      res = await fetch(`${API_BASE}/v1/playground/friends/${u.id}/accept`, {
+        method: 'POST',
+        headers: authHeaders(),
+      });
+    } else if (u.relation === 'friend') {
+      res = await fetch(`${API_BASE}/v1/playground/friends/${u.id}`, {
+        method: 'DELETE',
+        headers: authHeaders(),
+      });
+    } else {
+      return;
+    }
+    if (!res.ok && res.status !== 204) {
+      const data = await res.json().catch(() => ({}));
+      throw new Error(data.error || `HTTP ${res.status}`);
+    }
+    toast.showToast('Relasi pertemanan diperbarui.');
+    await loadFriends(true);
+    if (friendsTab.value === 'discover') await searchDiscoverUsers();
+    await loadUserModal(u.id, true);
     await loadPosts(true);
   } catch (err) {
     toast.showToast(err.message || 'Gagal memperbarui pertemanan.');
