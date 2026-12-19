@@ -14,7 +14,7 @@
 import { onMounted, watch } from 'vue';
 import AmbientBackground from './components/AmbientBackground.vue';
 import HeaderNav from './components/HeaderNav.vue';
-import PlaygroundFeed from './components/PlaygroundFeed.vue';
+import PlaygroundFeed from './components/playground/PlaygroundFeed.vue';
 import FooterSection from './components/FooterSection.vue';
 import ToastNotification from './components/ToastNotification.vue';
 import { useThemeStore } from './stores/theme';

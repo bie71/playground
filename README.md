@@ -18,7 +18,7 @@ Aplikasi web sosial media ringan yang berjalan dengan **Bun + Vue 3 + Vite + Tai
    - Pengunjung tanpa login dapat membaca postingan **Publik** dan komentarnya (*read-only*).
    - Membuat postingan, memberi reaction, menulis/mengedit/menghapus komentar, serta mengelola pertemanan mutual mewajibkan login menggunakan **Google Sign-In** (`POST /v1/auth/google`).
    - **Khusus development lokal:** jika `idebox-api` dijalankan dengan `LOCAL_AUTH_ENABLED=true`, tersedia registrasi/login email+password lokal (`POST /v1/auth/local/register` & `/login`) tanpa Google. Default production `false` (endpoint mengembalikan `403`).
-   - **Penyimpanan media (Google Drive / MinIO):** default memakai Google Drive. Jika `idebox-api` dikonfigurasi dengan `MINIO_ENDPOINT`, `MINIO_ACCESS_KEY`, dan `MINIO_SECRET_KEY` (lokal misal MinIO di Podman `http://minio-local:9000`, atau MinIO production di network internal Podman), foto postingan, avatar, dan media admin disimpan ke MinIO. Jika keduanya aktif, MinIO diprioritaskan. Lihat panduan lengkap di README `idebox-api`.
+   - **Penyimpanan media (Google Drive / MinIO):** default memakai Google Drive. Jika `idebox-api` dikonfigurasi dengan `MINIO_ENDPOINT`, `MINIO_ACCESS_KEY`, dan `MINIO_SECRET_KEY` (lokal misal MinIO di Podman `http://minio-local:9000`, atau MinIO production di network internal Podman), foto postingan, avatar, media admin, dan media Inbox disimpan ke MinIO. Folder/prefix Inbox diatur server lewat `GDRIVE_INBOX_FOLDER_ID` atau `MINIO_INBOX_PREFIX` (dashboard admin juga tersedia). Jika keduanya aktif, MinIO diprioritaskan. Lihat panduan lengkap di README `idebox-api`.
    - Info profil (foto profil, nama, email), filter feed (**Semua / Teman / Saya**), widget **Pertemanan Mutual** (daftar teman, permintaan masuk, cari user Google), tombol **⚙️ Pengaturan Akun** (ubah foto profil, ubah nama tampilan, atau **Tutup Akun Permanen**), dan tombol keluar diletakkan di **sidebar kiri** (sticky di desktop, tepat di bawah judul pada mobile).
 
 3. **Tiga Mode Postingan, Gaya Teks & Privasi:**
@@ -31,11 +31,20 @@ Aplikasi web sosial media ringan yang berjalan dengan **Bun + Vue 3 + Vite + Tai
    - 5 pilihan reaction (`👍 Like`, `❤️ Love`, `😂 Haha`, `😮 Wow`, `🔥 Fire`) yang bisa di-toggle atau diganti.
    - Komentar dapat ditambah, **diedit inline** oleh pemilik komentar (`PATCH /v1/playground/comments/{id}` dengan penanda `(diedit)`), maupun dihapus.
 
-5. **Keamanan Anti-Spam & Anti-Injection:**
+5. **Inbox Chat Pribadi Khusus Teman Mutual:**
+   - Tombol **💬 Chat** pada daftar teman mutual (`PlaygroundFriendsTab`) atau modal detail pengguna, plus tombol **✉️ Inbox** dengan badge unread di header feed.
+   - Chat teks, kirim gambar, dan **foto sekali lihat (view-once)** yang hanya bisa dibuka sekali (blob URL tanpa URL publik, `Cache-Control: no-store`, objek media dihapus setelah dibuka).
+   - Daftar percakapan & pesan memakai cursor pagination (muat percakapan/pesan lama), polling pesan baru & ringkasan unread.
+
+6. **Notifikasi Update + Suara ala Facebook:**
+   - Polling 10 detik saat tab aktif mendeteksi postingan baru, permintaan pertemanan masuk, permintaan teman diterima, komentar pada postingan sendiri, reaction pada postingan sendiri, dan pesan Inbox baru.
+   - Lonceng notifikasi dengan badge & dropdown, toast, serta suara chime via Web Audio API (tanpa aset audio). Preferensi suara disimpan di `localStorage` dan AudioContext di-unlock lewat gesture pertama pengguna.
+
+7. **Keamanan Anti-Spam & Anti-Injection:**
    - **Anti-Spam:** Rate limiter per user & IP untuk upload, buat post, komentar, edit komentar, dan reaction; plus deteksi teks duplikat.
    - **Anti-Injection:** Seluruh teks user di-render sebagai plain text (tanpa `v-html`), sanitasi karakter kontrol di backend, validasi **magic bytes** file gambar (menolak SVG/HTML), allowlist `style_preset`, serta verifikasi kepemilikan media (anti-IDOR).
 
-6. **Terpantau di Admin Dashboard (`/_manage-data`):**
+8. **Terpantau di Admin Dashboard (`/_manage-data`):**
    - Seluruh user Google (foto profil, nama, email), statistik post/like/komentar, daftar siapa saja yang memberi reaction/like, daftar komentar, blokir/aktifkan user, serta hapus post/komentar dapat dikelola dari tab **Playground** di Admin Dashboard portofolio.
 
 ---
@@ -61,6 +70,7 @@ playground/
 ├── server.ts                      # HTTP static + SPA fallback server via Bun.serve()
 ├── index.html                     # Entry HTML + Google Identity Services script
 ├── package.json                   # Script Bun (dev, build, preview, serve)
+├── postcss.config.js              # Config PostCSS/Tailwind
 ├── tailwind.config.js             # Config Tailwind (container 1320px selaras portofolio)
 ├── vite.config.js                 # Config Vite (VITE_BASE_PATH, default '/')
 └── src/
@@ -71,13 +81,43 @@ playground/
     │   ├── AmbientBackground.vue  # Latar ambient glow & blueprint grid
     │   ├── HeaderNav.vue          # Navbar dengan dropdown grup menu & theme toggle
     │   ├── FooterSection.vue      # Footer selaras portofolio + tombol Ke Atas
-    │   ├── PlaygroundFeed.vue     # Sidebar profil kiri, composer, feed, reaction & edit komentar
-    │   └── ToastNotification.vue  # Notifikasi toast
-    └── stores/
-        ├── auth.js                # State & token sesi Google Sign-In
-        ├── siteNav.js             # Sinkronisasi brand, menu & footer dari /v1/site/config
-        ├── theme.js               # Dark/light mode state
-        └── toast.js               # Toast notification state
+    │   ├── ToastNotification.vue  # Notifikasi toast
+    │   └── playground/
+    │       ├── PlaygroundFeed.vue              # Halaman utama feed & orkestrasi composable
+    │       ├── NotificationBell.vue            # Lonceng, badge & dropdown notifikasi
+    │       ├── PlaygroundAuthCard.vue          # Kartu profil / login Google & akun lokal
+    │       ├── PlaygroundFriendsCard.vue       # Kartu pertemanan mutual & tab
+    │       ├── PlaygroundFriendsTab.vue        # Daftar teman & permintaan terkirim
+    │       ├── PlaygroundFriendRequestsTab.vue # Permintaan pertemanan masuk
+    │       ├── PlaygroundFriendDiscoverTab.vue # Pencarian pengguna
+    │       ├── PlaygroundComposer.vue          # Composer teks, styled text & gambar
+    │       ├── PlaygroundPostCard.vue          # Kartu postingan, reaction & aksi
+    │       ├── PlaygroundComments.vue          # Daftar, edit & form komentar
+    │       ├── PlaygroundLightbox.vue          # Modal preview gambar
+    │       ├── PlaygroundInboxPanel.vue        # Panel modal Inbox chat pribadi
+    │       ├── PlaygroundInboxConversationList.vue # Daftar percakapan Inbox + unread
+    │       ├── PlaygroundInboxThread.vue       # Thread pesan, kirim teks/gambar/view-once
+    │       ├── PlaygroundInboxViewOnceModal.vue # Modal foto sekali lihat
+    │       ├── PlaygroundSettingsModal.vue     # Pengaturan profil & tutup akun
+    │       └── PlaygroundUserModal.vue         # Modal detail pengguna
+    ├── composables/
+    │   ├── usePlaygroundFeed.js        # Feed, filter, auto-refresh, media private, infinite scroll
+    │   ├── usePlaygroundComments.js    # Komentar, edit/hapus & pagination
+    │   ├── usePlaygroundComposer.js    # Draft & submit postingan + upload gambar
+    │   ├── usePlaygroundFriends.js     # Teman, permintaan & discover
+    │   ├── usePlaygroundNotifications.js # Snapshot & polling notifikasi
+    │   ├── usePlaygroundInbox.js       # State Inbox, polling pesan/unread, media & view-once
+    │   └── usePlaygroundProfile.js     # Pengaturan akun & tutup akun
+    ├── constants/
+    │   └── playground.js          # Opsi composer, style, visibilitas, reaction & limit
+    ├── stores/
+    │   ├── auth.js                # State & token sesi Google / akun lokal
+    │   ├── notifications.js       # State notifikasi, preferensi suara & Web Audio chime
+    │   ├── siteNav.js             # Sinkronisasi brand, menu & footer dari /v1/site/config
+    │   ├── theme.js               # Dark/light mode state
+    │   └── toast.js               # Toast notification state
+    └── utils/
+        └── playground.js          # Formatter, resolver class & validasi file gambar
 ```
 
 ---
