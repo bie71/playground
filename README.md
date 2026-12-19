@@ -18,14 +18,14 @@ Aplikasi web sosial media ringan yang berjalan dengan **Bun + Vue 3 + Vite + Tai
    - Pengunjung tanpa login dapat membaca postingan **Publik** dan komentarnya (*read-only*).
    - Membuat postingan, memberi reaction, menulis/mengedit/menghapus komentar, serta mengelola pertemanan mutual mewajibkan login menggunakan **Google Sign-In** (`POST /v1/auth/google`).
    - **Khusus development lokal:** jika `idebox-api` dijalankan dengan `LOCAL_AUTH_ENABLED=true`, tersedia registrasi/login email+password lokal (`POST /v1/auth/local/register` & `/login`) tanpa Google. Default production `false` (endpoint mengembalikan `403`).
-   - **Upload gambar lokal:** jika `idebox-api` dijalankan dengan env `MINIO_ENDPOINT`, `MINIO_ACCESS_KEY`, dan `MINIO_SECRET_KEY` (misal MinIO di Podman `http://minio-local:9000`), foto postingan, avatar, dan media admin disimpan ke MinIO lokal, bukan Google Drive. Default production tetap Google Drive.
+   - **Penyimpanan media (Google Drive / MinIO):** default memakai Google Drive. Jika `idebox-api` dikonfigurasi dengan `MINIO_ENDPOINT`, `MINIO_ACCESS_KEY`, dan `MINIO_SECRET_KEY` (lokal misal MinIO di Podman `http://minio-local:9000`, atau MinIO production di network internal Podman), foto postingan, avatar, dan media admin disimpan ke MinIO. Jika keduanya aktif, MinIO diprioritaskan. Lihat panduan lengkap di README `idebox-api`.
    - Info profil (foto profil, nama, email), filter feed (**Semua / Teman / Saya**), widget **Pertemanan Mutual** (daftar teman, permintaan masuk, cari user Google), tombol **⚙️ Pengaturan Akun** (ubah foto profil, ubah nama tampilan, atau **Tutup Akun Permanen**), dan tombol keluar diletakkan di **sidebar kiri** (sticky di desktop, tepat di bawah judul pada mobile).
 
 3. **Tiga Mode Postingan, Gaya Teks & Privasi:**
    - **Teks Biasa:** Status hingga 2.000 karakter.
    - **Styled Text (ala Facebook):** Kartu status dengan latar gradien berwarna (maks 220 karakter), 6 tema latar (`ocean`, `sunset`, `emerald`, `violet`, `midnight`, `coral`), **5 gaya font** (`classic`, `serif`, `mono`, `script`, `neon`), serta perataan teks (**Tengah / Kiri**).
-   - **Foto / Gambar (Google Drive):** Upload gambar JPG, PNG, WebP, atau GIF (maks 5 MB) melalui `idebox-api` (`POST /v1/playground/media/upload`) ke Google Drive dengan lightbox preview.
-   - **Kontrol Privasi (`Publik`, `Teman`, `Hanya Saya`):** Bisa dipilih saat membuat post maupun diubah belakangan oleh pemilik (`PATCH /v1/playground/posts/{id}`). Gambar berstatus `private` dilindungi **hak khusus** (tidak diberi izin publik Drive, dimuat via `fetch` terautentikasi `GET /v1/playground/media/{id}`).
+   - **Foto / Gambar (Google Drive / MinIO):** Upload gambar JPG, PNG, WebP, atau GIF (maks 5 MB) melalui `idebox-api` (`POST /v1/playground/media/upload`) ke storage aktif (Google Drive atau MinIO) dengan lightbox preview.
+   - **Kontrol Privasi (`Publik`, `Teman`, `Hanya Saya`):** Bisa dipilih saat membuat post maupun diubah belakangan oleh pemilik (`PATCH /v1/playground/posts/{id}`). Gambar berstatus `private` dilindungi **hak khusus** (tidak diberi izin publik di Google Drive, dimuat via `fetch` terautentikasi `GET /v1/playground/media/{id}`; berlaku sama untuk MinIO).
 
 4. **Reaction & Komentar (Bisa Edit & Hapus):**
    - 5 pilihan reaction (`👍 Like`, `❤️ Love`, `😂 Haha`, `😮 Wow`, `🔥 Fire`) yang bisa di-toggle atau diganti.

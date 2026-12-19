@@ -9,7 +9,7 @@
             Idebox <span class="gradient-text">Playground</span>
           </h1>
           <p class="mt-1 text-sm" style="color: var(--text-muted)">
-            Berbagi status bergaya sosial media, foto tersimpan di Google Drive, reaction &amp; komentar.
+            Berbagi status bergaya sosial media, foto tersimpan di Google Drive / MinIO, reaction &amp; komentar.
           </p>
         </div>
         <div class="flex flex-wrap items-center gap-2 self-start">
@@ -701,7 +701,7 @@
               <template v-else>
                 <p class="text-sm font-semibold">Pilih Foto / Gambar (JPG, PNG, WebP, GIF • Maks 5 MB)</p>
                 <p class="mt-1 text-xs" style="color: var(--text-muted)">
-                  File akan otomatis disimpan ke Google Drive Idebox.
+                  File akan otomatis disimpan ke penyimpanan media Idebox (Google Drive / MinIO).
                 </p>
                 <button type="button" class="btn btn-outline btn-sm mt-3" @click="triggerImagePicker">
                   Pilih Gambar
@@ -1184,7 +1184,7 @@
                 </button>
               </div>
               <p class="text-[11px]" style="color: var(--text-dim)">
-                JPG, PNG, WebP, atau GIF (maks 5 MB). Disimpan ke Google Drive.
+                JPG, PNG, WebP, atau GIF (maks 5 MB). Disimpan ke penyimpanan media server.
               </p>
             </div>
           </div>
@@ -1265,7 +1265,7 @@
             Zona Berbahaya — Tutup Akun
           </p>
           <p class="text-xs leading-relaxed" style="color: var(--text-muted)">
-            Menutup akun akan menghapus profil Playground, seluruh postingan, foto yang tersimpan di Google Drive, komentar, reaction, dan daftar pertemanan Anda secara permanen. Jika suatu saat login Google lagi, akun baru akan dibuat dari awal.
+            Menutup akun akan menghapus profil Playground, seluruh postingan, foto yang tersimpan di penyimpanan media, komentar, reaction, dan daftar pertemanan Anda secara permanen. Jika suatu saat login Google lagi, akun baru akan dibuat dari awal.
           </p>
           <div>
             <label for="pg-close-confirm" class="mb-1 block text-[11px] font-semibold text-rose-300">
