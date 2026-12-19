@@ -907,9 +907,9 @@
                       </div>
                     </div>
 
-                    <div v-if="editingCommentId !== cm.id && (cm.can_edit || cm.can_delete)" class="flex shrink-0 items-center gap-2">
+                    <div v-if="editingCommentId !== cm.id && auth.user && (cm.can_edit || cm.can_delete)" class="flex shrink-0 items-center gap-2">
                       <button
-                        v-if="cm.can_edit"
+                        v-if="cm.can_edit && auth.user.id === cm.author?.id"
                         type="button"
                         class="text-xs hover:underline"
                         style="color: var(--accent-cyan)"
@@ -2111,6 +2111,9 @@ const handleLogout = async () => {
   friendsData.incomingRequests = [];
   friendsData.outgoingRequests = [];
   discoverUsersList.value = [];
+  Object.keys(commentsMap).forEach((key) => delete commentsMap[key]);
+  Object.keys(openComments).forEach((key) => delete openComments[key]);
+  editingCommentId.value = null;
   await loadPosts(true);
   toast.showToast('Anda telah keluar.');
   await nextTick();
