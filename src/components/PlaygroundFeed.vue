@@ -1096,6 +1096,7 @@
       </div>
     </div>
 
+    <Teleport to="body">
     <!-- Image Lightbox Modal -->
     <div
       v-if="lightboxUrl"
@@ -1341,6 +1342,7 @@
         </template>
       </div>
     </div>
+    </Teleport>
   </main>
 </template>
 
