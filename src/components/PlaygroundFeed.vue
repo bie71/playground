@@ -147,15 +147,93 @@
             <p v-if="auth.authError" class="text-xs text-rose-400">
               {{ auth.authError }}
             </p>
-            <p v-if="!auth.googleClientId && !auth.checking" class="text-xs text-amber-400">
+            <p v-if="!auth.googleClientId && !auth.localAuthEnabled && !auth.checking" class="text-xs text-amber-400">
               GOOGLE_OAUTH_CLIENT_ID belum dikonfigurasi di server API.
             </p>
 
-            <div class="pt-1">
+            <div v-if="auth.googleClientId" class="pt-1">
               <div ref="googleBtnRef" class="min-h-[40px]"></div>
               <span v-if="auth.signingIn" class="mt-1 block text-xs" style="color: var(--accent-cyan)">
-                Memverifikasi akun Google...
+                Memverifikasi akun...
               </span>
+            </div>
+
+            <!-- Local-only auth (khusus development, aktif hanya jika LOCAL_AUTH_ENABLED=true) -->
+            <div
+              v-if="auth.localAuthEnabled"
+              class="space-y-3 rounded-xl p-3"
+              style="background: var(--bg-input); border: 1px dashed var(--border-hover)"
+            >
+              <div class="flex items-center justify-between gap-2">
+                <p class="text-xs font-semibold" style="color: var(--accent-cyan)">
+                  {{ localAuthMode === 'register' ? 'Daftar Akun Lokal (Dev)' : 'Masuk Akun Lokal (Dev)' }}
+                </p>
+                <div class="flex gap-1">
+                  <button
+                    type="button"
+                    class="rounded-md px-2 py-1 text-[11px] font-semibold"
+                    :style="localAuthMode === 'login' ? 'background: rgba(56, 189, 248, 0.18); color: var(--accent-cyan)' : 'color: var(--text-muted)'"
+                    @click="localAuthMode = 'login'; auth.authError = ''"
+                  >
+                    Masuk
+                  </button>
+                  <button
+                    type="button"
+                    class="rounded-md px-2 py-1 text-[11px] font-semibold"
+                    :style="localAuthMode === 'register' ? 'background: rgba(56, 189, 248, 0.18); color: var(--accent-cyan)' : 'color: var(--text-muted)'"
+                    @click="localAuthMode = 'register'; auth.authError = ''"
+                  >
+                    Daftar
+                  </button>
+                </div>
+              </div>
+              <form class="space-y-2" @submit.prevent="submitLocalAuth">
+                <input
+                  v-if="localAuthMode === 'register'"
+                  v-model="localAuthForm.name"
+                  type="text"
+                  required
+                  maxlength="80"
+                  class="pg-input w-full py-2 text-xs"
+                  placeholder="Nama tampilan"
+                  autocomplete="name"
+                />
+                <input
+                  v-model="localAuthForm.email"
+                  type="email"
+                  required
+                  maxlength="254"
+                  class="pg-input w-full py-2 text-xs"
+                  placeholder="Email"
+                  autocomplete="email"
+                />
+                <input
+                  v-model="localAuthForm.password"
+                  type="password"
+                  required
+                  minlength="6"
+                  maxlength="128"
+                  class="pg-input w-full py-2 text-xs"
+                  placeholder="Password (min. 6 karakter)"
+                  :autocomplete="localAuthMode === 'register' ? 'new-password' : 'current-password'"
+                />
+                <button
+                  type="submit"
+                  class="btn btn-primary btn-sm w-full justify-center text-xs"
+                  :disabled="auth.signingIn"
+                >
+                  {{
+                    auth.signingIn
+                      ? 'Memproses...'
+                      : localAuthMode === 'register'
+                        ? 'Daftar & Masuk'
+                        : 'Masuk dengan Email'
+                  }}
+                </button>
+              </form>
+              <p class="text-[11px] leading-relaxed" style="color: var(--text-dim)">
+                Fitur lokal untuk development. Tidak tersedia di production kecuali server secara eksplisit mengaktifkan LOCAL_AUTH_ENABLED.
+              </p>
             </div>
           </div>
         </section>
@@ -259,6 +337,17 @@
               {{ friendsShowAll ? 'Ringkas' : `Lihat semua ${friendsData.friends.length} teman` }}
             </button>
 
+            <button
+              v-if="friendsHasMore"
+              type="button"
+              class="w-full rounded-lg py-1.5 text-[11px] font-semibold disabled:opacity-60"
+              style="background: var(--bg-input); border: 1px solid var(--border-subtle); color: var(--accent-cyan)"
+              :disabled="friendsLoadingMore"
+              @click="loadFriends(true, true)"
+            >
+              {{ friendsLoadingMore ? 'Memuat...' : 'Muat Lebih Banyak Pertemanan' }}
+            </button>
+
             <div v-if="friendsData.outgoingRequests.length > 0" class="pt-2" style="border-top: 1px solid var(--border-subtle)">
               <p class="mb-1.5 text-[11px] font-semibold" style="color: var(--text-dim)">
                 Permintaan Terkirim ({{ friendsData.outgoingRequests.length }})
@@ -354,6 +443,17 @@
                 </button>
               </div>
             </div>
+
+            <button
+              v-if="friendsHasMore"
+              type="button"
+              class="w-full rounded-lg py-1.5 text-[11px] font-semibold disabled:opacity-60"
+              style="background: var(--bg-input); border: 1px solid var(--border-subtle); color: var(--accent-cyan)"
+              :disabled="friendsLoadingMore"
+              @click="loadFriends(true, true)"
+            >
+              {{ friendsLoadingMore ? 'Memuat...' : 'Muat Lebih Banyak Permintaan' }}
+            </button>
           </div>
 
           <!-- Discover Users Tab -->
@@ -427,6 +527,17 @@
                 </button>
                 <span v-else class="shrink-0 text-[11px] font-semibold" style="color: #6ee7b7">✓ Teman</span>
               </div>
+
+              <button
+                v-if="discoverHasMore"
+                type="button"
+                class="w-full rounded-lg py-1.5 text-[11px] font-semibold disabled:opacity-60"
+                style="background: var(--bg-input); border: 1px solid var(--border-subtle); color: var(--accent-cyan)"
+                :disabled="discoverLoadingMore"
+                @click="loadMoreDiscoverUsers"
+              >
+                {{ discoverLoadingMore ? 'Memuat...' : 'Muat Lebih Banyak Pengguna' }}
+              </button>
             </div>
           </div>
         </section>
@@ -928,6 +1039,16 @@
                     </div>
                   </div>
                 </div>
+
+                <button
+                  v-if="commentsHasMore[post.id]"
+                  type="button"
+                  class="btn btn-outline btn-sm w-full justify-center text-xs"
+                  :disabled="commentsLoadingMore[post.id]"
+                  @click="loadMoreComments(post)"
+                >
+                  {{ commentsLoadingMore[post.id] ? 'Memuat komentar...' : 'Muat Komentar Lainnya' }}
+                </button>
               </div>
 
               <!-- Comment Composer -->
@@ -948,7 +1069,7 @@
                 </button>
               </form>
               <p v-else class="text-xs" style="color: var(--text-muted)">
-                <a href="#playground-auth" class="underline" style="color: var(--accent-cyan)">Masuk dengan akun Google</a>
+                <a href="#playground-auth" class="underline" style="color: var(--accent-cyan)">Masuk ke akun</a>
                 untuk ikut berkomentar.
               </p>
             </div>
@@ -1281,6 +1402,12 @@ const REACTIONS = [
 ];
 
 const googleBtnRef = ref(null);
+const localAuthMode = ref('login');
+const localAuthForm = reactive({
+  name: '',
+  email: '',
+  password: '',
+});
 const imageInputRef = ref(null);
 const avatarInputRef = ref(null);
 const loadMoreSentinelRef = ref(null);
@@ -1335,6 +1462,9 @@ const privateMediaLoading = reactive({});
 
 const friendsTab = ref('friends');
 const friendsLoading = ref(false);
+const friendsLoadingMore = ref(false);
+const friendsNextCursor = ref(null);
+const friendsHasMore = ref(false);
 const friendBusyId = ref(null);
 const friendsData = reactive({
   friends: [],
@@ -1343,7 +1473,11 @@ const friendsData = reactive({
 });
 const discoverQuery = ref('');
 const discoverLoading = ref(false);
+const discoverLoadingMore = ref(false);
+const discoverNextCursor = ref(null);
+const discoverHasMore = ref(false);
 const discoverUsersList = ref([]);
+let discoverRequestSeq = 0;
 const friendsShowAll = ref(false);
 const outgoingShowAll = ref(false);
 
@@ -1362,6 +1496,9 @@ watch(friendsTab, () => {
 const openComments = reactive({});
 const commentsMap = reactive({});
 const commentsLoading = reactive({});
+const commentsLoadingMore = reactive({});
+const commentsNextCursor = reactive({});
+const commentsHasMore = reactive({});
 const commentDrafts = reactive({});
 const commentSubmitting = reactive({});
 
@@ -1741,7 +1878,7 @@ const deletePost = async (post) => {
 
 const reactToPost = async (post, reactionType) => {
   if (!auth.user) {
-    toast.showToast('Masuk dengan akun Google terlebih dahulu untuk memberi reaction.');
+    toast.showToast('Masuk ke akun terlebih dahulu untuk memberi reaction.');
     document.getElementById('playground-auth')?.scrollIntoView({ behavior: 'smooth' });
     return;
   }
@@ -1764,20 +1901,50 @@ const reactToPost = async (post, reactionType) => {
   }
 };
 
+const COMMENTS_PAGE_LIMIT = 100;
+
 const fetchComments = async (post) => {
   commentsLoading[post.id] = true;
   try {
-    const res = await fetch(`${API_BASE}/v1/playground/posts/${post.id}/comments`, {
+    const params = new URLSearchParams({ limit: String(COMMENTS_PAGE_LIMIT) });
+    const res = await fetch(`${API_BASE}/v1/playground/posts/${post.id}/comments?${params.toString()}`, {
       headers: authHeaders(),
     });
     if (!res.ok) throw new Error(`HTTP ${res.status}`);
     const data = await res.json();
     commentsMap[post.id] = data.items || [];
-    post.comments_count = data.count ?? commentsMap[post.id].length;
+    commentsNextCursor[post.id] = data.next_cursor || null;
+    commentsHasMore[post.id] = Boolean(data.has_more && data.next_cursor);
+    if (typeof post.comments_count !== 'number') {
+      post.comments_count = commentsMap[post.id].length;
+    }
   } catch {
     toast.showToast('Gagal memuat komentar.');
   } finally {
     commentsLoading[post.id] = false;
+  }
+};
+
+const loadMoreComments = async (post) => {
+  const cursor = commentsNextCursor[post.id];
+  if (!cursor || commentsLoadingMore[post.id]) return;
+  commentsLoadingMore[post.id] = true;
+  try {
+    const params = new URLSearchParams({ limit: String(COMMENTS_PAGE_LIMIT), cursor: String(cursor) });
+    const res = await fetch(`${API_BASE}/v1/playground/posts/${post.id}/comments?${params.toString()}`, {
+      headers: authHeaders(),
+    });
+    if (!res.ok) throw new Error(`HTTP ${res.status}`);
+    const data = await res.json();
+    const existingIds = new Set((commentsMap[post.id] || []).map((c) => c.id));
+    const fresh = (data.items || []).filter((c) => !existingIds.has(c.id));
+    commentsMap[post.id] = [...(commentsMap[post.id] || []), ...fresh];
+    commentsNextCursor[post.id] = data.next_cursor || null;
+    commentsHasMore[post.id] = Boolean(data.has_more && data.next_cursor);
+  } catch {
+    toast.showToast('Gagal memuat komentar berikutnya.');
+  } finally {
+    commentsLoadingMore[post.id] = false;
   }
 };
 
@@ -1805,7 +1972,7 @@ const submitComment = async (post) => {
     if (!res.ok) throw new Error(data.error || `HTTP ${res.status}`);
     if (!Array.isArray(commentsMap[post.id])) commentsMap[post.id] = [];
     commentsMap[post.id].push(data);
-    post.comments_count = commentsMap[post.id].length;
+    post.comments_count = (post.comments_count || 0) + 1;
     commentDrafts[post.id] = '';
   } catch (err) {
     toast.showToast(err.message || 'Gagal mengirim komentar.');
@@ -1860,7 +2027,7 @@ const deleteComment = async (post, cm) => {
     if (!res.ok && res.status !== 204) throw new Error(`HTTP ${res.status}`);
     if (editingCommentId.value === cm.id) cancelEditComment();
     commentsMap[post.id] = (commentsMap[post.id] || []).filter((c) => c.id !== cm.id);
-    post.comments_count = commentsMap[post.id].length;
+    post.comments_count = Math.max(0, (post.comments_count || 0) - 1);
   } catch {
     toast.showToast('Gagal menghapus komentar.');
   }
@@ -1885,52 +2052,106 @@ const formatRelativeTime = (iso) => {
   }).format(d);
 };
 
-const loadFriends = async (silent = false) => {
-  friendsShowAll.value = false;
-  outgoingShowAll.value = false;
+const FRIENDS_PAGE_LIMIT = 100;
+const DISCOVER_PAGE_LIMIT = 25;
+
+const loadFriends = async (silent = false, append = false) => {
   if (!auth.user || !auth.token) {
+    friendsShowAll.value = false;
+    outgoingShowAll.value = false;
+    friendsNextCursor.value = null;
+    friendsHasMore.value = false;
     friendsData.friends = [];
     friendsData.incomingRequests = [];
     friendsData.outgoingRequests = [];
     return;
   }
-  friendsLoading.value = true;
+  if (append && (!friendsNextCursor.value || friendsLoadingMore.value || friendsLoading.value)) return;
+  if (!append) {
+    friendsShowAll.value = false;
+    outgoingShowAll.value = false;
+    friendsLoading.value = true;
+  } else {
+    friendsLoadingMore.value = true;
+  }
   try {
-    const res = await fetch(`${API_BASE}/v1/playground/friends`, {
+    const params = new URLSearchParams({ limit: String(FRIENDS_PAGE_LIMIT) });
+    if (append && friendsNextCursor.value) {
+      params.set('cursor', String(friendsNextCursor.value));
+    }
+    const res = await fetch(`${API_BASE}/v1/playground/friends?${params.toString()}`, {
       headers: authHeaders(),
     });
     if (!res.ok) throw new Error(`HTTP ${res.status}`);
     const data = await res.json();
-    friendsData.friends = data.friends || [];
-    friendsData.incomingRequests = data.incoming_requests || [];
-    friendsData.outgoingRequests = data.outgoing_requests || [];
+    if (append) {
+      const mergeById = (existing, incoming) => {
+        const seen = new Set(existing.map((item) => item.id));
+        return [...existing, ...(incoming || []).filter((item) => !seen.has(item.id))];
+      };
+      friendsData.friends = mergeById(friendsData.friends, data.friends);
+      friendsData.incomingRequests = mergeById(friendsData.incomingRequests, data.incoming_requests);
+      friendsData.outgoingRequests = mergeById(friendsData.outgoingRequests, data.outgoing_requests);
+    } else {
+      friendsData.friends = data.friends || [];
+      friendsData.incomingRequests = data.incoming_requests || [];
+      friendsData.outgoingRequests = data.outgoing_requests || [];
+    }
+    friendsNextCursor.value = data.next_cursor || null;
+    friendsHasMore.value = Boolean(data.has_more && data.next_cursor);
   } catch {
     if (!silent) toast.showToast('Gagal memuat daftar teman.');
   } finally {
     friendsLoading.value = false;
+    friendsLoadingMore.value = false;
   }
 };
 
-const searchDiscoverUsers = async () => {
+const fetchDiscoverUsers = async (append = false) => {
   if (!auth.user || !auth.token) return;
-  discoverLoading.value = true;
+  if (append && (!discoverNextCursor.value || discoverLoadingMore.value || discoverLoading.value)) return;
+  const seq = ++discoverRequestSeq;
+  if (append) {
+    discoverLoadingMore.value = true;
+  } else {
+    discoverLoading.value = true;
+  }
   try {
-    const params = new URLSearchParams({ limit: '25' });
+    const params = new URLSearchParams({ limit: String(DISCOVER_PAGE_LIMIT) });
     if (discoverQuery.value.trim()) {
       params.set('q', discoverQuery.value.trim());
+    }
+    if (append && discoverNextCursor.value) {
+      params.set('cursor', String(discoverNextCursor.value));
     }
     const res = await fetch(`${API_BASE}/v1/playground/friends/discover?${params.toString()}`, {
       headers: authHeaders(),
     });
     if (!res.ok) throw new Error(`HTTP ${res.status}`);
     const data = await res.json();
-    discoverUsersList.value = data.items || [];
+    if (seq !== discoverRequestSeq) return;
+    if (append) {
+      const seen = new Set(discoverUsersList.value.map((u) => u.id));
+      const fresh = (data.items || []).filter((u) => !seen.has(u.id));
+      discoverUsersList.value = [...discoverUsersList.value, ...fresh];
+    } else {
+      discoverUsersList.value = data.items || [];
+    }
+    discoverNextCursor.value = data.next_cursor || null;
+    discoverHasMore.value = Boolean(data.has_more && data.next_cursor);
   } catch {
+    if (seq !== discoverRequestSeq) return;
     toast.showToast('Gagal mencari pengguna.');
   } finally {
-    discoverLoading.value = false;
+    if (seq === discoverRequestSeq) {
+      discoverLoading.value = false;
+      discoverLoadingMore.value = false;
+    }
   }
 };
+
+const searchDiscoverUsers = () => fetchDiscoverUsers(false);
+const loadMoreDiscoverUsers = () => fetchDiscoverUsers(true);
 
 const openDiscoverTab = () => {
   friendsTab.value = 'discover';
@@ -2111,7 +2332,13 @@ const handleLogout = async () => {
   friendsData.incomingRequests = [];
   friendsData.outgoingRequests = [];
   discoverUsersList.value = [];
+  discoverNextCursor.value = null;
+  discoverHasMore.value = false;
+  friendsNextCursor.value = null;
+  friendsHasMore.value = false;
   Object.keys(commentsMap).forEach((key) => delete commentsMap[key]);
+  Object.keys(commentsNextCursor).forEach((key) => delete commentsNextCursor[key]);
+  Object.keys(commentsHasMore).forEach((key) => delete commentsHasMore[key]);
   Object.keys(openComments).forEach((key) => delete openComments[key]);
   editingCommentId.value = null;
   await loadPosts(true);
@@ -2244,8 +2471,14 @@ const handleCloseAccount = async () => {
     friendsData.incomingRequests = [];
     friendsData.outgoingRequests = [];
     discoverUsersList.value = [];
+    discoverNextCursor.value = null;
+    discoverHasMore.value = false;
+    friendsNextCursor.value = null;
+    friendsHasMore.value = false;
     Object.keys(openComments).forEach((k) => delete openComments[k]);
     Object.keys(commentsMap).forEach((k) => delete commentsMap[k]);
+    Object.keys(commentsNextCursor).forEach((k) => delete commentsNextCursor[k]);
+    Object.keys(commentsHasMore).forEach((k) => delete commentsHasMore[k]);
     await loadPosts(true);
     toast.showToast('Akun Playground Anda telah ditutup permanen.');
     await nextTick();
@@ -2254,6 +2487,23 @@ const handleCloseAccount = async () => {
     closeAccountError.value = err.message || 'Gagal menutup akun.';
   } finally {
     closingAccount.value = false;
+  }
+};
+
+const submitLocalAuth = async () => {
+  if (auth.signingIn) return;
+  try {
+    if (localAuthMode.value === 'register') {
+      await auth.registerLocal(localAuthForm.name.trim(), localAuthForm.email.trim(), localAuthForm.password);
+      toast.showToast('Akun lokal berhasil dibuat dan Anda telah masuk!');
+    } else {
+      await auth.loginLocal(localAuthForm.email.trim(), localAuthForm.password);
+      toast.showToast('Berhasil masuk dengan akun lokal!');
+    }
+    localAuthForm.password = '';
+    await Promise.all([loadPosts(true), loadFriends(true)]);
+  } catch (err) {
+    toast.showToast(err.message || 'Gagal memproses login lokal.');
   }
 };
 

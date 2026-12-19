@@ -8,6 +8,7 @@ export const useAuthStore = defineStore('auth', () => {
   const user = ref(null);
   const token = ref(typeof window !== 'undefined' ? window.localStorage.getItem(TOKEN_KEY) || '' : '');
   const googleClientId = ref(import.meta.env.VITE_GOOGLE_CLIENT_ID || '');
+  const localAuthEnabled = ref(false);
   const checking = ref(true);
   const signingIn = ref(false);
   const authError = ref('');
@@ -27,14 +28,15 @@ export const useAuthStore = defineStore('auth', () => {
   const fetchConfigAndSession = async () => {
     checking.value = true;
     try {
-      if (!googleClientId.value) {
-        const cfgRes = await fetch(`${API_BASE}/v1/auth/google/config`);
-        if (cfgRes.ok) {
-          const cfg = await cfgRes.json();
-          if (cfg?.client_id) {
-            googleClientId.value = cfg.client_id;
-          }
+      const cfgRes = await fetch(`${API_BASE}/v1/auth/google/config`);
+      if (cfgRes.ok) {
+        const cfg = await cfgRes.json();
+        if (cfg?.client_id && !googleClientId.value) {
+          googleClientId.value = cfg.client_id;
         }
+        localAuthEnabled.value = Boolean(cfg?.local_enabled);
+      } else {
+        localAuthEnabled.value = false;
       }
 
       if (token.value) {
@@ -77,6 +79,35 @@ export const useAuthStore = defineStore('auth', () => {
       signingIn.value = false;
     }
   };
+
+  const localAuthRequest = async (endpoint, body, fallbackError) => {
+    signingIn.value = true;
+    authError.value = '';
+    try {
+      const res = await fetch(`${API_BASE}/v1/auth/local/${endpoint}`, {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify(body),
+      });
+      const data = await res.json().catch(() => ({}));
+      if (!res.ok) {
+        throw new Error(data.error || `${fallbackError} (HTTP ${res.status})`);
+      }
+      setSession(data.token, data.user);
+      return data.user;
+    } catch (err) {
+      authError.value = err.message || fallbackError;
+      throw err;
+    } finally {
+      signingIn.value = false;
+    }
+  };
+
+  const registerLocal = (name, email, password) =>
+    localAuthRequest('register', { name, email, password }, 'Gagal mendaftar akun lokal.');
+
+  const loginLocal = (email, password) =>
+    localAuthRequest('login', { email, password }, 'Gagal login akun lokal.');
 
   const logout = async () => {
     const current = token.value;
@@ -159,11 +190,14 @@ export const useAuthStore = defineStore('auth', () => {
     user,
     token,
     googleClientId,
+    localAuthEnabled,
     checking,
     signingIn,
     authError,
     fetchConfigAndSession,
     signInWithGoogleCredential,
+    registerLocal,
+    loginLocal,
     updateProfileName,
     uploadProfileAvatar,
     updatePrivacySettings,

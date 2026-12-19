@@ -17,6 +17,7 @@ Aplikasi web sosial media ringan yang berjalan dengan **Bun + Vue 3 + Vite + Tai
 2. **Public Read-Only + Wajib Login Akun Google:**
    - Pengunjung tanpa login dapat membaca postingan **Publik** dan komentarnya (*read-only*).
    - Membuat postingan, memberi reaction, menulis/mengedit/menghapus komentar, serta mengelola pertemanan mutual mewajibkan login menggunakan **Google Sign-In** (`POST /v1/auth/google`).
+   - **Khusus development lokal:** jika `idebox-api` dijalankan dengan `LOCAL_AUTH_ENABLED=true`, tersedia registrasi/login email+password lokal (`POST /v1/auth/local/register` & `/login`) tanpa Google. Default production `false` (endpoint mengembalikan `403`).
    - Info profil (foto profil, nama, email), filter feed (**Semua / Teman / Saya**), widget **Pertemanan Mutual** (daftar teman, permintaan masuk, cari user Google), tombol **⚙️ Pengaturan Akun** (ubah foto profil, ubah nama tampilan, atau **Tutup Akun Permanen**), dan tombol keluar diletakkan di **sidebar kiri** (sticky di desktop, tepat di bawah judul pada mobile).
 
 3. **Tiga Mode Postingan, Gaya Teks & Privasi:**
