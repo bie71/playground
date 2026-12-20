@@ -698,6 +698,31 @@ ul {
   font-size: 0.88rem;
 }
 
+.toast > span {
+  min-width: 0;
+  overflow-wrap: anywhere;
+}
+
+@media (max-width: 640px) {
+  .toast {
+    left: 50%;
+    right: auto;
+    bottom: 1.25rem;
+    transform: translateX(-50%);
+    width: max-content;
+    max-width: calc(100vw - 2rem);
+    justify-content: center;
+  }
+
+  .pg-notification-panel {
+    position: fixed;
+    left: 50%;
+    right: auto;
+    transform: translateX(-50%);
+    width: min(calc(100vw - 2rem), 22rem);
+  }
+}
+
 /* Playground Cards & FB-Style Styled Text */
 .pg-card {
   background: var(--bg-surface-card);

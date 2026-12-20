@@ -23,8 +23,9 @@
 
     <div
       v-if="open"
-      class="pg-card absolute right-0 top-[calc(100%+0.5rem)] z-50 w-[min(88vw,22rem)] overflow-hidden shadow-xl"
-      style="background: var(--bg-surface)"
+      ref="panelRef"
+      class="pg-card pg-notification-panel absolute right-0 top-[calc(100%+0.5rem)] z-50 w-[min(88vw,22rem)] overflow-hidden shadow-xl"
+      :style="{ background: 'var(--bg-surface)', ...panelStyle }"
     >
       <div
         class="flex items-center justify-between gap-2 px-3.5 py-3"
@@ -113,13 +114,36 @@
 </template>
 
 <script setup>
-import { onMounted, onUnmounted, ref } from 'vue';
+import { nextTick, onMounted, onUnmounted, ref } from 'vue';
 import { useNotificationStore } from '../../stores/notifications';
 
 const emit = defineEmits(['select']);
 const notificationStore = useNotificationStore();
 const rootRef = ref(null);
+const panelRef = ref(null);
+const panelStyle = ref({});
 const open = ref(false);
+
+const isMobileViewport = () =>
+  typeof window !== 'undefined' && window.matchMedia('(max-width: 640px)').matches;
+
+const updatePanelPosition = () => {
+  if (!open.value || !panelRef.value || !isMobileViewport()) {
+    panelStyle.value = {};
+    return;
+  }
+  const rect = rootRef.value?.getBoundingClientRect();
+  if (!rect) return;
+  const panelHeight = panelRef.value.offsetHeight || 360;
+  const maxTop = Math.max(8, window.innerHeight - panelHeight - 8);
+  const top = Math.min(rect.bottom + 8, maxTop);
+  panelStyle.value = { top: `${Math.max(8, top)}px` };
+};
+
+const syncPanelPosition = () => {
+  if (!open.value) return;
+  nextTick(() => requestAnimationFrame(updatePanelPosition));
+};
 
 const iconFor = (type) => {
   if (type === 'friend_request') return '👥';
@@ -142,11 +166,17 @@ const relativeTime = (iso) => {
 
 const toggleOpen = () => {
   open.value = !open.value;
-  if (open.value) notificationStore.markAllRead();
+  if (open.value) {
+    notificationStore.markAllRead();
+    syncPanelPosition();
+  } else {
+    panelStyle.value = {};
+  }
 };
 
 const close = () => {
   open.value = false;
+  panelStyle.value = {};
 };
 
 const selectItem = (item) => {
@@ -166,10 +196,14 @@ const handleKeydown = (event) => {
 onMounted(() => {
   document.addEventListener('pointerdown', handleOutsideClick);
   document.addEventListener('keydown', handleKeydown);
+  window.addEventListener('resize', syncPanelPosition);
+  window.addEventListener('scroll', syncPanelPosition, { passive: true });
 });
 
 onUnmounted(() => {
   document.removeEventListener('pointerdown', handleOutsideClick);
   document.removeEventListener('keydown', handleKeydown);
+  window.removeEventListener('resize', syncPanelPosition);
+  window.removeEventListener('scroll', syncPanelPosition);
 });
 </script>
