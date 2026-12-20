@@ -723,6 +723,14 @@ ul {
   }
 }
 
+@media (max-width: 639px) {
+  .pg-inbox-card {
+    border-radius: 0;
+    border-left: 0;
+    border-right: 0;
+  }
+}
+
 /* Playground Cards & FB-Style Styled Text */
 .pg-card {
   background: var(--bg-surface-card);

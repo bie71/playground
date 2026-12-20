@@ -2,8 +2,8 @@
   <div class="flex h-full min-h-0 flex-1 flex-col">
     <template v-if="inbox.activeConversationId">
       <div
-        class="flex items-center justify-between gap-2 px-4 py-3"
-        style="border-bottom: 1px solid var(--border-subtle)"
+        class="flex shrink-0 items-center justify-between gap-2 px-4 py-3"
+        style="border-bottom: 1px solid var(--border-subtle); padding-top: max(0.75rem, env(safe-area-inset-top))"
       >
         <div class="flex min-w-0 items-center gap-2.5">
           <img
@@ -34,7 +34,7 @@
         </button>
       </div>
 
-      <div ref="scrollRef" class="flex-1 space-y-2 overflow-y-auto px-4 py-3">
+      <div ref="scrollRef" class="min-h-0 flex-1 space-y-2 overflow-y-auto overscroll-contain px-4 py-3">
         <div v-if="inbox.messagesHasMore" class="flex justify-center">
           <button
             type="button"
@@ -70,16 +70,54 @@
                 : 'background: var(--bg-input); border: 1px solid var(--border-subtle);'
             "
           >
-            <template v-if="msg.message_type === 'text'">
+            <template v-if="msg.is_deleted">
+              <p class="text-xs italic" style="color: var(--text-muted)">Pesan ini telah dihapus.</p>
+            </template>
+            <template v-else-if="editingId === msg.id">
+              <textarea
+                v-model="editText"
+                rows="2"
+                class="pg-input max-h-32 w-full resize-y py-1.5 text-base sm:text-sm"
+                :disabled="inbox.busyMessageId === msg.id"
+                @keydown.enter.exact.prevent="saveEdit(msg)"
+              ></textarea>
+              <p v-if="inbox.sendError" class="text-xs text-rose-400">{{ inbox.sendError }}</p>
+              <div class="flex justify-end gap-1.5">
+                <button
+                  type="button"
+                  class="btn btn-outline btn-sm px-2 py-0.5 text-[11px]"
+                  :disabled="inbox.busyMessageId === msg.id"
+                  @click="cancelEdit"
+                >
+                  Batal
+                </button>
+                <button
+                  type="button"
+                  class="btn btn-primary btn-sm px-2 py-0.5 text-[11px]"
+                  :disabled="inbox.busyMessageId === msg.id || !editText.trim()"
+                  @click="saveEdit(msg)"
+                >
+                  {{ inbox.busyMessageId === msg.id ? '...' : 'Simpan' }}
+                </button>
+              </div>
+            </template>
+            <template v-else-if="msg.message_type === 'text'">
               <p class="whitespace-pre-wrap break-words">{{ msg.content_text }}</p>
             </template>
             <template v-else-if="msg.message_type === 'image'">
-              <img
+              <button
                 v-if="inbox.mediaUrls[msg.id]"
-                :src="inbox.mediaUrls[msg.id]"
-                alt="Foto chat"
-                class="max-h-72 max-w-full rounded-xl object-cover"
-              />
+                type="button"
+                class="block cursor-zoom-in"
+                aria-label="Buka gambar layar penuh"
+                @click="openLightbox(msg)"
+              >
+                <img
+                  :src="inbox.mediaUrls[msg.id]"
+                  alt="Foto chat"
+                  class="max-h-72 max-w-full rounded-xl object-cover"
+                />
+              </button>
               <span v-else class="text-xs" style="color: var(--text-muted)">Memuat gambar...</span>
             </template>
             <template v-else-if="msg.message_type === 'view_once'">
@@ -99,7 +137,36 @@
                 }}
               </span>
             </template>
-            <p class="text-right text-[10px]" style="color: var(--text-dim)">
+
+            <div
+              v-if="!msg.is_deleted && editingId !== msg.id"
+              class="flex items-center justify-end gap-2 text-[10px]"
+              style="color: var(--text-dim)"
+            >
+              <span v-if="msg.edited_at">diedit</span>
+              <button
+                v-if="msg.is_mine && msg.message_type === 'text'"
+                type="button"
+                class="font-semibold"
+                style="color: var(--accent-cyan)"
+                :disabled="Boolean(inbox.busyMessageId)"
+                @click="startEdit(msg)"
+              >
+                Edit
+              </button>
+              <button
+                v-if="msg.is_mine"
+                type="button"
+                class="font-semibold"
+                style="color: #fb7185"
+                :disabled="Boolean(inbox.busyMessageId)"
+                @click="removeMessage(msg)"
+              >
+                Hapus
+              </button>
+              <span>{{ formatRelativeTime(msg.created_at) }}</span>
+            </div>
+            <p v-else-if="msg.is_deleted" class="text-right text-[10px]" style="color: var(--text-dim)">
               {{ formatRelativeTime(msg.created_at) }}
             </p>
           </div>
@@ -107,8 +174,8 @@
       </div>
 
       <form
-        class="space-y-2 px-4 py-3"
-        style="border-top: 1px solid var(--border-subtle)"
+        class="shrink-0 space-y-2 px-4 py-3"
+        style="border-top: 1px solid var(--border-subtle); padding-bottom: max(0.75rem, env(safe-area-inset-bottom))"
         @submit.prevent="submit"
       >
         <p v-if="fileError || inbox.sendError" class="text-xs text-rose-400">
@@ -140,7 +207,7 @@
             v-if="!isViewOnce"
             v-model="text"
             rows="1"
-            class="pg-input max-h-24 flex-1 resize-y py-2 text-sm"
+            class="pg-input max-h-24 flex-1 resize-y py-2 text-base sm:text-sm"
             placeholder="Tulis pesan..."
             :disabled="inbox.sending"
             @keydown.enter.exact.prevent="submit"
@@ -173,12 +240,17 @@
     >
       Pilih percakapan atau mulai chat dari daftar teman mutual.
     </div>
+
+    <Teleport to="body">
+      <PlaygroundLightbox v-if="lightboxUrl" :url="lightboxUrl" @close="lightboxUrl = ''" />
+    </Teleport>
   </div>
 </template>
 
 <script setup>
 import { nextTick, ref, watch } from 'vue';
 import { formatRelativeTime, validateImageFile } from '../../utils/playground';
+import PlaygroundLightbox from './PlaygroundLightbox.vue';
 
 const props = defineProps({
   inbox: { type: Object, required: true },
@@ -191,6 +263,9 @@ const isViewOnce = ref(false);
 const fileError = ref('');
 const fileInputRef = ref(null);
 const scrollRef = ref(null);
+const editingId = ref(null);
+const editText = ref('');
+const lightboxUrl = ref('');
 
 const clearFile = () => {
   file.value = null;
@@ -221,6 +296,37 @@ const scrollToBottom = async () => {
   if (scrollRef.value) scrollRef.value.scrollTop = scrollRef.value.scrollHeight;
 };
 
+const startEdit = (msg) => {
+  editingId.value = msg.id;
+  editText.value = msg.content_text || '';
+};
+
+const cancelEdit = () => {
+  editingId.value = null;
+  editText.value = '';
+};
+
+const saveEdit = async (msg) => {
+  const next = editText.value.trim();
+  if (!next || next === (msg.content_text || '').trim()) {
+    cancelEdit();
+    return;
+  }
+  const ok = await props.inbox.editMessage(msg, editText.value);
+  if (ok) cancelEdit();
+};
+
+const removeMessage = async (msg) => {
+  if (!window.confirm('Hapus pesan ini?')) return;
+  if (editingId.value === msg.id) cancelEdit();
+  await props.inbox.deleteMessage(msg);
+};
+
+const openLightbox = (msg) => {
+  const url = props.inbox.mediaUrls[msg.id];
+  if (url) lightboxUrl.value = url;
+};
+
 const submit = async () => {
   if (props.inbox.sending) return;
   fileError.value = '';
@@ -246,6 +352,8 @@ watch(
   () => {
     text.value = '';
     clearFile();
+    cancelEdit();
+    lightboxUrl.value = '';
     scrollToBottom();
   },
 );

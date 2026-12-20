@@ -35,6 +35,7 @@ export const usePlaygroundInbox = () => {
   const messagesCursor = ref(null);
   const sendError = ref('');
   const sending = ref(false);
+  const busyMessageId = ref(null);
   const mediaUrls = reactive({});
 
   const viewOnce = reactive({
@@ -59,8 +60,19 @@ export const usePlaygroundInbox = () => {
     });
   };
 
+  const dropMessageMedia = (id) => {
+    if (mediaUrls[id]) {
+      URL.revokeObjectURL(mediaUrls[id]);
+      delete mediaUrls[id];
+    }
+  };
+
   const loadMessageMedia = async (msg) => {
-    if (!msg?.media_url || msg.message_type !== 'image') return;
+    if (!msg || msg.is_deleted) {
+      if (msg?.id) dropMessageMedia(msg.id);
+      return;
+    }
+    if (!msg.media_url || msg.message_type !== 'image') return;
     if (mediaUrls[msg.id] || mediaInflight.has(msg.id)) return;
     mediaInflight.set(msg.id, true);
     try {
@@ -241,11 +253,10 @@ export const usePlaygroundInbox = () => {
       return;
     }
     pollBusy = true;
-    const lastMsg = messages.value[messages.value.length - 1];
-    const lastId = lastMsg ? lastMsg.id : 0;
     try {
+      const params = new URLSearchParams({ limit: String(MESSAGE_PAGE_LIMIT) });
       const res = await fetch(
-        `${API_BASE}/v1/playground/inbox/conversations/${conversationId}/messages?after_id=${lastId}`,
+        `${API_BASE}/v1/playground/inbox/conversations/${conversationId}/messages?${params.toString()}`,
         { headers: authHeaders(auth.token) },
       );
       if (!res.ok) return;
@@ -253,11 +264,19 @@ export const usePlaygroundInbox = () => {
       if (conversationId !== activeConversationId.value) return;
       const incoming = Array.isArray(data.items) ? data.items : [];
       if (incoming.length === 0) return;
-      const existingIds = new Set(messages.value.map((m) => m.id));
-      const fresh = incoming.filter((m) => !existingIds.has(m.id));
-      if (fresh.length === 0) return;
-      messages.value = [...messages.value, ...fresh];
-      ensureMessageMedia(fresh);
+      const byId = new Map(messages.value.map((m) => [m.id, m]));
+      let changed = false;
+      incoming.forEach((m) => {
+        const prev = byId.get(m.id);
+        if (!prev || prev.content_text !== m.content_text || Boolean(prev.is_deleted) !== Boolean(m.is_deleted) || prev.edited_at !== m.edited_at || Boolean(prev.viewed) !== Boolean(m.viewed)) {
+          changed = true;
+        }
+        if (m.is_deleted) dropMessageMedia(m.id);
+        byId.set(m.id, m);
+      });
+      if (!changed) return;
+      messages.value = [...byId.values()].sort((a, b) => a.id - b.id);
+      ensureMessageMedia(incoming);
       markConversationRead(conversationId);
     } catch {
       // silent poll failure
@@ -377,6 +396,71 @@ export const usePlaygroundInbox = () => {
     }
   };
 
+  const editMessage = async (msg, contentText) => {
+    if (!msg?.id || !auth.token || busyMessageId.value) return false;
+    busyMessageId.value = msg.id;
+    sendError.value = '';
+    try {
+      const res = await fetch(`${API_BASE}/v1/playground/inbox/messages/${msg.id}`, {
+        method: 'PATCH',
+        headers: { 'Content-Type': 'application/json', ...authHeaders(auth.token) },
+        body: JSON.stringify({ content_text: contentText }),
+      });
+      if (!res.ok) throw new Error(await parseError(res, 'Gagal mengedit pesan'));
+      const updated = await res.json();
+      const idx = messages.value.findIndex((m) => m.id === updated.id);
+      if (idx !== -1) messages.value.splice(idx, 1, updated);
+      const item = conversations.value.find((c) => c.id === updated.conversation_id);
+      if (item && item.last_message?.id === updated.id) {
+        item.last_message = {
+          ...item.last_message,
+          content_text: updated.content_text,
+          preview: (updated.content_text || '').replace(/\n/g, ' ').trim().slice(0, 120),
+          message_type: updated.message_type,
+        };
+      }
+      return true;
+    } catch (err) {
+      sendError.value = err.message || 'Gagal mengedit pesan.';
+      return false;
+    } finally {
+      busyMessageId.value = null;
+    }
+  };
+
+  const deleteMessage = async (msg) => {
+    if (!msg?.id || !auth.token || busyMessageId.value) return false;
+    busyMessageId.value = msg.id;
+    sendError.value = '';
+    try {
+      const res = await fetch(`${API_BASE}/v1/playground/inbox/messages/${msg.id}`, {
+        method: 'DELETE',
+        headers: authHeaders(auth.token),
+      });
+      if (!res.ok) throw new Error(await parseError(res, 'Gagal menghapus pesan'));
+      const idx = messages.value.findIndex((m) => m.id === msg.id);
+      if (idx !== -1) {
+        messages.value.splice(idx, 1, {
+          ...messages.value[idx],
+          content_text: '',
+          media_url: null,
+          is_deleted: true,
+        });
+      }
+      dropMessageMedia(msg.id);
+      const item = conversations.value.find((c) => c.id === msg.conversation_id);
+      if (item && item.last_message?.id === msg.id) {
+        await loadConversations({ silent: true });
+      }
+      return true;
+    } catch (err) {
+      sendError.value = err.message || 'Gagal menghapus pesan.';
+      return false;
+    } finally {
+      busyMessageId.value = null;
+    }
+  };
+
   const closeViewOnce = () => {
     viewOnceSeq += 1;
     if (viewOnce.url) URL.revokeObjectURL(viewOnce.url);
@@ -439,6 +523,7 @@ export const usePlaygroundInbox = () => {
     messagesCursor.value = null;
     sendError.value = '';
     sending.value = false;
+    busyMessageId.value = null;
     closeViewOnce();
     revokeAllMedia();
   };
@@ -458,6 +543,7 @@ export const usePlaygroundInbox = () => {
     messagesHasMore,
     sendError,
     sending,
+    busyMessageId,
     mediaUrls,
     viewOnce,
     loadConversations,
@@ -467,6 +553,8 @@ export const usePlaygroundInbox = () => {
     closeInbox,
     openConversation,
     sendMessage,
+    editMessage,
+    deleteMessage,
     openViewOnce,
     closeViewOnce,
     reset,

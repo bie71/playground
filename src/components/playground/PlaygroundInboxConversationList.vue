@@ -1,6 +1,6 @@
 <template>
   <div class="flex h-full min-h-0 flex-col">
-    <div class="flex-1 overflow-y-auto">
+    <div class="flex-1 overflow-y-auto overscroll-contain">
       <p v-if="inbox.conversationsError" class="px-3 py-4 text-xs text-rose-400">
         {{ inbox.conversationsError }}
       </p>
