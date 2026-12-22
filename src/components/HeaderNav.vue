@@ -1,7 +1,7 @@
 <template>
   <header class="site-header" :class="{ scrolled: isScrolled }">
     <div class="container header-container">
-      <a :href="PORTFOLIO_ORIGIN" class="brand-logo" :aria-label="`${siteNav.brand.name || 'Home'} Homepage`">
+      <a href="/" class="brand-logo" :aria-label="`${siteNav.brand.name || 'Bie77'} Playground Homepage`" @click.prevent="go('beranda')">
         <span class="logo-text">
           {{ siteNav.brand.name }}<template v-if="siteNav.brand.sub"><span class="accent-dot">.</span><span class="logo-sub">{{ siteNav.brand.sub }}</span></template>
         </span>
@@ -11,59 +11,77 @@
         </span>
       </a>
 
-      <nav v-if="siteNav.visibleNavItems.length > 0" ref="desktopNavRef" class="desktop-nav" aria-label="Navigasi Utama">
+      <nav class="desktop-nav" aria-label="Navigasi Playground">
         <ul class="nav-list">
-          <li
-            v-for="item in siteNav.visibleNavItems"
-            :key="item.id"
-            :class="{
-              'nav-dropdown': item.children && item.children.length > 0,
-              'is-open': isDropdownOpen(item.id),
-            }"
-            @mouseenter="item.children?.length ? openHover(item.id) : null"
-            @mouseleave="item.children?.length ? scheduleCloseHover(item.id) : null"
-          >
-            <template v-if="item.children && item.children.length > 0">
-              <button
-                type="button"
-                class="nav-link nav-dropdown-trigger"
-                :class="{ active: isGroupActive(item) || isDropdownOpen(item.id) }"
-                :aria-expanded="isDropdownOpen(item.id) ? 'true' : 'false'"
-                aria-haspopup="true"
-                @click="togglePin(item.id)"
-              >
-                <span>{{ item.label }}</span>
-                <svg class="nav-chevron" :class="{ rotated: isDropdownOpen(item.id) }" width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true">
-                  <polyline points="6 9 12 15 18 9" />
-                </svg>
-              </button>
-              <div class="nav-dropdown-panel">
-                <ul class="nav-dropdown-menu">
-                  <li v-for="child in item.children" :key="child.id">
-                    <a
-                      :href="child.href"
-                      :target="isExternal(child.href) ? '_blank' : undefined"
-                      :rel="isExternal(child.href) ? 'noopener noreferrer' : undefined"
-                      class="nav-dropdown-link"
-                      :class="{ active: isPlaygroundLink(child.href) }"
-                      @click="closeDropdownNow"
-                    >
-                      {{ child.label }}
-                    </a>
-                  </li>
-                </ul>
-              </div>
-            </template>
-            <a
-              v-else
-              :href="item.href"
-              :target="isExternal(item.href) ? '_blank' : undefined"
-              :rel="isExternal(item.href) ? 'noopener noreferrer' : undefined"
+          <li>
+            <button
+              type="button"
               class="nav-link"
-              :class="{ active: isPlaygroundLink(item.href) }"
+              :class="{ active: playgroundUi.activeView === 'beranda' }"
+              style="border: none; background: transparent; cursor: pointer"
+              @click="go('beranda')"
             >
-              {{ item.label }}
-            </a>
+              Beranda
+            </button>
+          </li>
+          <li>
+            <button
+              type="button"
+              class="nav-link"
+              :class="{ active: playgroundUi.activeView === 'profile' }"
+              style="border: none; background: transparent; cursor: pointer"
+              @click="go('profile')"
+            >
+              Profile
+            </button>
+          </li>
+          <li>
+            <button
+              type="button"
+              class="nav-link"
+              :class="{ active: playgroundUi.activeView === 'inbox' }"
+              style="border: none; background: transparent; cursor: pointer; position: relative"
+              @click="go('inbox')"
+            >
+              Inbox
+              <span
+                v-if="notificationStore.inboxUnread > 0"
+                class="ml-1 inline-flex h-4 min-w-[16px] items-center justify-center rounded-full bg-rose-500 px-1 text-[10px] font-bold text-white"
+              >
+                {{ notificationStore.inboxUnread > 99 ? '99+' : notificationStore.inboxUnread }}
+              </span>
+            </button>
+          </li>
+          <li>
+            <button
+              type="button"
+              class="nav-link"
+              :class="{ active: playgroundUi.activeView === 'teman' }"
+              style="border: none; background: transparent; cursor: pointer"
+              @click="go('teman')"
+            >
+              Teman
+            </button>
+          </li>
+          <li>
+            <button
+              type="button"
+              class="nav-link"
+              :class="{ active: playgroundUi.activeView === 'notif' }"
+              style="border: none; background: transparent; cursor: pointer; position: relative"
+              @click="go('notif')"
+            >
+              Notif
+              <span
+                v-if="notificationStore.unreadCount > 0"
+                class="ml-1 inline-flex h-4 min-w-[16px] items-center justify-center rounded-full bg-rose-500 px-1 text-[10px] font-bold text-white"
+              >
+                {{ notificationStore.unreadCount > 99 ? '99+' : notificationStore.unreadCount }}
+              </span>
+            </button>
+          </li>
+          <li>
+            <a :href="PORTFOLIO_ORIGIN" target="_blank" rel="noopener noreferrer" class="nav-link">Idebox</a>
           </li>
         </ul>
       </nav>
@@ -110,41 +128,70 @@
       :aria-hidden="isMobileMenuOpen ? 'false' : 'true'"
     >
       <ul class="mobile-nav-list">
-        <li v-for="item in siteNav.visibleNavItems" :key="`mob-${item.id}`">
-          <template v-if="item.children && item.children.length > 0">
-            <button
-              type="button"
-              class="mobile-nav-link"
-              :class="{ active: isGroupActive(item) }"
-              @click="openMobileGroupId = openMobileGroupId === item.id ? null : item.id"
-            >
-              <span>{{ item.label }}</span>
-              <svg class="nav-chevron" :class="{ rotated: openMobileGroupId === item.id }" width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">
-                <polyline points="6 9 12 15 18 9" />
-              </svg>
-            </button>
-            <ul v-show="openMobileGroupId === item.id" class="mobile-nav-sublist">
-              <li v-for="child in item.children" :key="`mob-sub-${child.id}`">
-                <a
-                  :href="child.href"
-                  class="mobile-nav-sublink"
-                  :class="{ active: isPlaygroundLink(child.href) }"
-                  @click="isMobileMenuOpen = false"
-                >
-                  {{ child.label }}
-                </a>
-              </li>
-            </ul>
-          </template>
-          <a
-            v-else
-            :href="item.href"
+        <li>
+          <button
+            type="button"
             class="mobile-nav-link"
-            :class="{ active: isPlaygroundLink(item.href) }"
-            @click="isMobileMenuOpen = false"
+            :class="{ active: playgroundUi.activeView === 'beranda' }"
+            @click="go('beranda')"
           >
-            {{ item.label }}
-          </a>
+            Beranda
+          </button>
+        </li>
+        <li>
+          <button
+            type="button"
+            class="mobile-nav-link"
+            :class="{ active: playgroundUi.activeView === 'profile' }"
+            @click="go('profile')"
+          >
+            Profile
+          </button>
+        </li>
+        <li>
+          <button
+            type="button"
+            class="mobile-nav-link"
+            :class="{ active: playgroundUi.activeView === 'inbox' }"
+            @click="go('inbox')"
+          >
+            <span>Inbox</span>
+            <span
+              v-if="notificationStore.inboxUnread > 0"
+              class="inline-flex h-4 min-w-[16px] items-center justify-center rounded-full bg-rose-500 px-1 text-[10px] font-bold text-white"
+            >
+              {{ notificationStore.inboxUnread > 99 ? '99+' : notificationStore.inboxUnread }}
+            </span>
+          </button>
+        </li>
+        <li>
+          <button
+            type="button"
+            class="mobile-nav-link"
+            :class="{ active: playgroundUi.activeView === 'teman' }"
+            @click="go('teman')"
+          >
+            Teman
+          </button>
+        </li>
+        <li>
+          <button
+            type="button"
+            class="mobile-nav-link"
+            :class="{ active: playgroundUi.activeView === 'notif' }"
+            @click="go('notif')"
+          >
+            <span>Notif</span>
+            <span
+              v-if="notificationStore.unreadCount > 0"
+              class="inline-flex h-4 min-w-[16px] items-center justify-center rounded-full bg-rose-500 px-1 text-[10px] font-bold text-white"
+            >
+              {{ notificationStore.unreadCount > 99 ? '99+' : notificationStore.unreadCount }}
+            </span>
+          </button>
+        </li>
+        <li>
+          <a :href="PORTFOLIO_ORIGIN" target="_blank" rel="noopener noreferrer" class="mobile-nav-link">Idebox</a>
         </li>
       </ul>
     </div>
@@ -155,91 +202,38 @@
 import { onMounted, onUnmounted, ref } from 'vue';
 import { PORTFOLIO_ORIGIN, useSiteNavStore } from '../stores/siteNav';
 import { useThemeStore } from '../stores/theme';
+import { useNotificationStore } from '../stores/notifications';
+import { usePlaygroundUiStore } from '../stores/playgroundUi';
 
 const siteNav = useSiteNavStore();
 const themeStore = useThemeStore();
+const notificationStore = useNotificationStore();
+const playgroundUi = usePlaygroundUiStore();
 
-const desktopNavRef = ref(null);
 const isScrolled = ref(false);
 const isMobileMenuOpen = ref(false);
-const hoveredDropdownId = ref(null);
-const pinnedDropdownId = ref(null);
-const openMobileGroupId = ref('idebox');
-let closeDropdownTimer = null;
 
-const isDropdownOpen = (id) => hoveredDropdownId.value === id || pinnedDropdownId.value === id;
-
-const clearCloseDropdownTimer = () => {
-  if (closeDropdownTimer) {
-    clearTimeout(closeDropdownTimer);
-    closeDropdownTimer = null;
-  }
-};
-
-const openHover = (id) => {
-  clearCloseDropdownTimer();
-  hoveredDropdownId.value = id;
-};
-
-const closeDropdownNow = () => {
-  clearCloseDropdownTimer();
-  hoveredDropdownId.value = null;
-  pinnedDropdownId.value = null;
-};
-
-const scheduleCloseHover = (id) => {
-  clearCloseDropdownTimer();
-  closeDropdownTimer = setTimeout(() => {
-    if (hoveredDropdownId.value === id) {
-      hoveredDropdownId.value = null;
-    }
-  }, 300);
-};
-
-const isExternal = (href = '') =>
-  /^https?:\/\//i.test(href) && !href.startsWith(PORTFOLIO_ORIGIN) && !href.startsWith('https://playground.idebox.my.id');
-const isPlaygroundLink = (href = '') =>
-  href === '/' || href === '/playground' || href === '/playground/' || href.startsWith('https://playground.idebox.my.id');
-const isGroupActive = (item) =>
-  Array.isArray(item?.children) && item.children.some((c) => isPlaygroundLink(c.href));
-
-const togglePin = (id) => {
-  clearCloseDropdownTimer();
-  pinnedDropdownId.value = pinnedDropdownId.value === id ? null : id;
+const go = (type, payload = null) => {
+  playgroundUi.request(type, payload);
+  isMobileMenuOpen.value = false;
 };
 
 const handleScroll = () => {
   isScrolled.value = window.scrollY > 20;
 };
 
-const handleOutsideClick = (event) => {
-  if (
-    (pinnedDropdownId.value || hoveredDropdownId.value) &&
-    desktopNavRef.value &&
-    !desktopNavRef.value.contains(event.target)
-  ) {
-    closeDropdownNow();
-  }
-};
-
 const handleKeyDown = (event) => {
-  if (event.key === 'Escape') {
-    closeDropdownNow();
-    isMobileMenuOpen.value = false;
-  }
+  if (event.key === 'Escape') isMobileMenuOpen.value = false;
 };
 
 onMounted(() => {
   handleScroll();
   window.addEventListener('scroll', handleScroll, { passive: true });
-  document.addEventListener('click', handleOutsideClick);
   document.addEventListener('keydown', handleKeyDown);
 });
 
 onUnmounted(() => {
-  clearCloseDropdownTimer();
   window.removeEventListener('scroll', handleScroll);
-  document.removeEventListener('click', handleOutsideClick);
   document.removeEventListener('keydown', handleKeyDown);
 });
 </script>
