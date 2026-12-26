@@ -378,7 +378,7 @@ const feed = reactive(feedState);
 const comments = reactive(commentsState);
 const friends = reactive(friendsState);
 const inbox = reactive(inboxState);
-const streak = reactive(streakState.state);
+const streak = streakState;
 const wordle = reactive(wordleState);
 const showWordle = ref(false);
 
