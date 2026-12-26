@@ -8,6 +8,7 @@ import {
   formatVisibilityLabel,
   isPrivateMediaUrl,
 } from '../utils/playground';
+import { fireConfetti } from '../utils/confetti';
 
 export const usePlaygroundFeed = ({
   openComments = {},
@@ -303,6 +304,8 @@ export const usePlaygroundFeed = ({
       post.reactions_count = data.reactions_count ?? post.reactions_count;
       post.reactions_breakdown = data.reactions_breakdown || post.reactions_breakdown;
       onOwnPostChanged(post);
+      // Confetti only when the viewer ADDS a new reaction (not when toggling off).
+      if (data.viewer_reaction) fireConfetti({ count: 24, spread: 0.8, y: 0.55 });
     } catch (err) {
       toast.showToast(err.message || 'Gagal menyimpan reaction.');
     }

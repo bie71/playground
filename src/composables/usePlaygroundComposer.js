@@ -3,6 +3,7 @@ import { useAuthStore } from '../stores/auth';
 import { useToastStore } from '../stores/toast';
 import { API_BASE } from '../stores/siteNav';
 import { authHeaders, validateImageFile } from '../utils/playground';
+import { fireConfetti } from '../utils/confetti';
 
 export const usePlaygroundComposer = ({ onCreated = () => {} } = {}) => {
   const auth = useAuthStore();
@@ -99,6 +100,7 @@ export const usePlaygroundComposer = ({ onCreated = () => {} } = {}) => {
       onCreated(data);
       composer.text = '';
       clearSelectedImage();
+      fireConfetti();
       toast.showToast('Postingan berhasil diterbitkan!');
     } catch (err) {
       composerError.value = err.message || 'Gagal menerbitkan postingan.';

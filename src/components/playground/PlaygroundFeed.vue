@@ -50,6 +50,8 @@
           @authenticated="handleAuthenticated"
         />
 
+        <PlaygroundStreakCard v-if="auth.user" :streak="streak" @open-wordle="openWordle" />
+
         <section class="pg-card hidden p-5 lg:block">
           <p class="text-xs font-semibold uppercase tracking-wider" style="color: var(--accent-cyan)">
             Tentang Playground
@@ -311,6 +313,7 @@
       @open-chat="handleOpenChatFromModal"
     />
     <PlaygroundInboxPanel v-if="auth.user && inbox.open" :inbox="inbox" />
+    <PlaygroundWordleModal v-if="showWordle" :wordle="wordle" @close="closeWordle" />
   </Teleport>
 </template>
 
@@ -337,6 +340,10 @@ import PlaygroundLightbox from './PlaygroundLightbox.vue';
 import PlaygroundSettingsModal from './PlaygroundSettingsModal.vue';
 import PlaygroundUserModal from './PlaygroundUserModal.vue';
 import PlaygroundNotificationList from './PlaygroundNotificationList.vue';
+import PlaygroundStreakCard from './PlaygroundStreakCard.vue';
+import PlaygroundWordleModal from './PlaygroundWordleModal.vue';
+import { usePlaygroundStreak } from '../../composables/usePlaygroundStreak';
+import { usePlaygroundWordle } from '../../composables/usePlaygroundWordle';
 
 const auth = useAuthStore();
 const toast = useToastStore();
@@ -364,10 +371,16 @@ const friendsState = usePlaygroundFriends({
 
 const inboxState = usePlaygroundInbox();
 
+const streakState = usePlaygroundStreak();
+const wordleState = usePlaygroundWordle();
+
 const feed = reactive(feedState);
 const comments = reactive(commentsState);
 const friends = reactive(friendsState);
 const inbox = reactive(inboxState);
+const streak = reactive(streakState.state);
+const wordle = reactive(wordleState);
+const showWordle = ref(false);
 
 const lightboxUrl = ref('');
 const showUserModal = ref(false);
@@ -402,11 +415,14 @@ const handleAuthenticated = async () => {
   await syncFeedWithView(playgroundUi.activeView);
   notifications.seed(feedState.posts.value, friendSnapshot());
   notifications.start();
+  streakState.load();
 };
 
 const handleLogout = async () => {
   await auth.logout();
   notifications.clearUi();
+  streakState.reset();
+  wordleState.reset();
   inboxState.reset();
   feedState.clearPrivateMediaCache();
   feedState.feedFilter.value = 'all';
@@ -420,6 +436,8 @@ const handleLogout = async () => {
 
 async function handleAccountClosed() {
   notifications.clearUi();
+  streakState.reset();
+  wordleState.reset();
   inboxState.reset();
   feedState.clearPrivateMediaCache();
   feedState.feedFilter.value = 'all';
@@ -533,6 +551,15 @@ const handleOpenChatFromModal = async (userId) => {
   await inbox.openInboxWithUser(userId);
 };
 
+const openWordle = () => {
+  showWordle.value = true;
+  wordleState.load();
+};
+
+const closeWordle = () => {
+  showWordle.value = false;
+};
+
 const handleUserRelationshipChanged = async () => {
   await friendsState.loadFriends(true);
   await friendsState.refreshDiscoverIfOpen();
@@ -560,6 +587,7 @@ onMounted(async () => {
   if (auth.user) {
     notifications.seed(feedState.posts.value, friendSnapshot());
     notifications.start();
+    streakState.load();
   }
 });
 
