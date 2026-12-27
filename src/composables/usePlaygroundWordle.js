@@ -20,6 +20,7 @@ export const usePlaygroundWordle = () => {
   const won = ref(false);
   const solved = ref(false);
   const answer = ref('');
+  const clue = ref('');
   const winnersToday = ref(0);
   const shareText = ref('');
   const draft = ref('');
@@ -47,6 +48,7 @@ export const usePlaygroundWordle = () => {
     won.value = Boolean(data.won);
     solved.value = Boolean(data.solved);
     answer.value = data.answer || '';
+    clue.value = data.clue || '';
     winnersToday.value = data.winners_today || 0;
     shareText.value = data.share_text || '';
   };
@@ -72,6 +74,7 @@ export const usePlaygroundWordle = () => {
       won.value = Boolean(data.won);
       solved.value = Boolean(data.solved);
       answer.value = data.answer || '';
+      clue.value = data.clue || '';
       winnersToday.value = data.winners_today || 0;
       shareText.value = data.share_text || '';
       draft.value = '';
@@ -111,6 +114,7 @@ export const usePlaygroundWordle = () => {
     won.value = false;
     solved.value = false;
     answer.value = '';
+    clue.value = '';
     winnersToday.value = 0;
     shareText.value = '';
     draft.value = '';
@@ -126,6 +130,7 @@ export const usePlaygroundWordle = () => {
     won,
     solved,
     answer,
+    clue,
     winnersToday,
     shareText,
     draft,

@@ -52,6 +52,14 @@
             </div>
           </div>
 
+          <p
+            v-if="wordle.clue && !wordle.solved"
+            class="mb-3 rounded-lg px-3 py-2 text-xs"
+            style="background: var(--bg-input); border: 1px dashed var(--border-subtle); color: var(--text-muted)"
+          >
+            💡 Clue: {{ wordle.clue }}
+          </p>
+
           <p v-if="wordle.error" class="mt-3 text-xs text-rose-400">{{ wordle.error }}</p>
 
           <div v-if="wordle.solved" class="mt-4 rounded-xl p-4 text-center" style="background: rgba(16, 185, 129, 0.12); border: 1px solid rgba(16, 185, 129, 0.3)">
